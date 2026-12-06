@@ -134,7 +134,7 @@ export const organizationMembers = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id),
-    role: text().$type<Role>().notNull(),
+    role: text().$type<Role>().notNull(), // at least one 'owner' per org: trigger in migration 0001
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -271,8 +271,9 @@ export const tasks = pgTable(
       foreignColumns: [organizationMembers.organizationId, organizationMembers.userId],
     }),
     unique('tasks_org_id_key').on(t.organizationId, t.id),
-    // Board: a project's live tasks, grouped by status.
-    index('tasks_project_status_idx').on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
+    // Board: a project's live tasks, grouped by status. `id` last so one column's page
+    // in id order is a single index range (migration 0001, critique P2).
+    index('tasks_project_status_id_idx').on(t.projectId, t.statusId, t.id).where(sql`${t.deletedAt} is null`),
     // "My overdue tasks across projects": assignee + due date over live tasks.
     index('tasks_assignee_due_idx').on(t.assigneeId, t.dueDate).where(sql`${t.deletedAt} is null`),
     check(

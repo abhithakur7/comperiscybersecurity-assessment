@@ -1,0 +1,180 @@
+### Applying db/migrations/0001_fix_first.sql on top of the seeded v1 database (\timing on)
+Timing is on.
+DROP INDEX
+Time: 2.054 ms
+CREATE INDEX
+Time: 390.258 ms
+CREATE FUNCTION
+Time: 1.134 ms
+CREATE TRIGGER
+Time: 0.306 ms
+CREATE TRIGGER
+Time: 0.186 ms
+
+### db/probes/p2-board-page.sql
+SET
+=== Indexes on tasks after 0001 ===
+          indexname          |                                                          indexdef                                                           
+-----------------------------+-----------------------------------------------------------------------------------------------------------------------------
+ tasks_assignee_due_idx      | CREATE INDEX tasks_assignee_due_idx ON public.tasks USING btree (assignee_id, due_date) WHERE (deleted_at IS NULL)
+ tasks_org_id_key            | CREATE UNIQUE INDEX tasks_org_id_key ON public.tasks USING btree (organization_id, id)
+ tasks_pkey                  | CREATE UNIQUE INDEX tasks_pkey ON public.tasks USING btree (id)
+ tasks_project_status_id_idx | CREATE INDEX tasks_project_status_id_idx ON public.tasks USING btree (project_id, status_id, id) WHERE (deleted_at IS NULL)
+(4 rows)
+
+ANALYZE
+=== Size of the Done column ===
+ done_column_live_tasks 
+------------------------
+                 127440
+(1 row)
+
+=== B1 rerun: first page of the Done column (TECHNICAL section 2 query as written) ===
+                                                                                                QUERY PLAN                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.009..0.016 rows=50.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using tasks_project_status_id_idx on tasks t (actual time=0.008..0.013 rows=50.00 loops=1)
+         Index Cond: ((project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid) AND (status_id = '01a24977-4c48-7335-a921-b68a4606a317'::uuid) AND (id > '00000000-0000-0000-0000-000000000000'::uuid))
+         Index Searches: 1
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=24
+ Planning Time: 0.100 ms
+ Execution Time: 0.023 ms
+(10 rows)
+
+=== B4 rerun: last page of the Done column (same query; v1 walked the primary key: 270 ms, 999,805 rows discarded) ===
+                                                                                                QUERY PLAN                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.004..0.007 rows=16.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using tasks_project_status_id_idx on tasks t (actual time=0.004..0.006 rows=16.00 loops=1)
+         Index Cond: ((project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid) AND (status_id = '01a24977-4c48-7335-a921-b68a4606a317'::uuid) AND (id > '01a24977-50e6-7ca3-b431-403a08e1b453'::uuid))
+         Index Searches: 1
+         Buffers: shared hit=6
+ Planning Time: 0.025 ms
+ Execution Time: 0.010 ms
+(8 rows)
+
+--- B5 shape for comparison: the same last page selecting only t.id (what the critique timed at 0.05 ms)
+                                                                                                QUERY PLAN                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.003..0.004 rows=16.00 loops=1)
+   Buffers: shared hit=5
+   ->  Index Only Scan using tasks_project_status_id_idx on tasks t (actual time=0.003..0.003 rows=16.00 loops=1)
+         Index Cond: ((project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid) AND (status_id = '01a24977-4c48-7335-a921-b68a4606a317'::uuid) AND (id > '01a24977-50e6-7ca3-b431-403a08e1b453'::uuid))
+         Heap Fetches: 0
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning Time: 0.021 ms
+ Execution Time: 0.007 ms
+(9 rows)
+
+=== C1 rerun: column counts (TECHNICAL section 2), now served by the replacement index ===
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=30.161..30.161 rows=5.00 loops=1)
+   Sort Key: s."position"
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=1633
+   ->  HashAggregate (actual time=30.152..30.153 rows=5.00 loops=1)
+         Group Key: s.id
+         Batches: 1  Memory Usage: 32kB
+         Buffers: shared hit=1630
+         ->  Nested Loop Left Join (actual time=0.019..17.576 rows=195962.00 loops=1)
+               Buffers: shared hit=1630
+               ->  Bitmap Heap Scan on project_statuses s (actual time=0.011..0.013 rows=5.00 loops=1)
+                     Recheck Cond: (project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid)
+                     Heap Blocks: exact=1
+                     Buffers: shared hit=3
+                     ->  Bitmap Index Scan on project_statuses_project_category_idx (actual time=0.006..0.006 rows=5.00 loops=1)
+                           Index Cond: (project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid)
+                           Index Searches: 1
+                           Buffers: shared hit=2
+               ->  Index Only Scan using tasks_project_status_id_idx on tasks t (actual time=0.005..1.860 rows=39192.40 loops=5)
+                     Index Cond: ((project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid) AND (status_id = s.id))
+                     Heap Fetches: 0
+                     Index Searches: 5
+                     Buffers: shared hit=1627
+ Planning:
+   Buffers: shared hit=127
+ Planning Time: 0.241 ms
+ Execution Time: 30.180 ms
+(27 rows)
+
+--- C2 rerun: same, counting an indexed column
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=31.172..31.173 rows=5.00 loops=1)
+   Sort Key: s."position"
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=1630
+   ->  HashAggregate (actual time=31.168..31.170 rows=5.00 loops=1)
+         Group Key: s.id
+         Batches: 1  Memory Usage: 32kB
+         Buffers: shared hit=1630
+         ->  Nested Loop Left Join (actual time=0.015..17.779 rows=195962.00 loops=1)
+               Buffers: shared hit=1630
+               ->  Bitmap Heap Scan on project_statuses s (actual time=0.008..0.011 rows=5.00 loops=1)
+                     Recheck Cond: (project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid)
+                     Heap Blocks: exact=1
+                     Buffers: shared hit=3
+                     ->  Bitmap Index Scan on project_statuses_project_category_idx (actual time=0.004..0.004 rows=5.00 loops=1)
+                           Index Cond: (project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid)
+                           Index Searches: 1
+                           Buffers: shared hit=2
+               ->  Index Only Scan using tasks_project_status_id_idx on tasks t (actual time=0.004..1.832 rows=39192.40 loops=5)
+                     Index Cond: ((project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid) AND (status_id = s.id))
+                     Heap Fetches: 0
+                     Index Searches: 5
+                     Buffers: shared hit=1627
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.145 ms
+ Execution Time: 31.195 ms
+(27 rows)
+
+=== Index size: the replacement against the v1 index it replaced (v1 index rebuilt in a rolled-back transaction) ===
+BEGIN
+CREATE INDEX
+         index_name          |  size   | pages 
+-----------------------------+---------+-------
+ tasks_project_status_id_idx | 76 MB   |  9747
+ tasks_project_status_idx_v1 | 9152 kB |  1144
+(2 rows)
+
+--- C2 against the v1 index, for the same-run comparison
+DROP INDEX
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=27.131..27.131 rows=5.00 loops=1)
+   Sort Key: s."position"
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=15 read=174
+   ->  HashAggregate (actual time=27.128..27.129 rows=5.00 loops=1)
+         Group Key: s.id
+         Batches: 1  Memory Usage: 32kB
+         Buffers: shared hit=15 read=174
+         ->  Nested Loop Left Join (actual time=0.042..15.065 rows=195962.00 loops=1)
+               Buffers: shared hit=15 read=174
+               ->  Bitmap Heap Scan on project_statuses s (actual time=0.008..0.009 rows=5.00 loops=1)
+                     Recheck Cond: (project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid)
+                     Heap Blocks: exact=1
+                     Buffers: shared hit=3
+                     ->  Bitmap Index Scan on project_statuses_project_category_idx (actual time=0.006..0.006 rows=5.00 loops=1)
+                           Index Cond: (project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid)
+                           Index Searches: 1
+                           Buffers: shared hit=2
+               ->  Index Only Scan using tasks_project_status_idx_v1 on tasks t (actual time=0.010..1.423 rows=39192.40 loops=5)
+                     Index Cond: ((project_id = '01a24977-4c22-7f50-b6bc-1283487091cf'::uuid) AND (status_id = s.id))
+                     Heap Fetches: 0
+                     Index Searches: 5
+                     Buffers: shared hit=12 read=174
+ Planning:
+   Buffers: shared hit=20 read=1
+ Planning Time: 0.159 ms
+ Execution Time: 27.148 ms
+(27 rows)
+
+ROLLBACK

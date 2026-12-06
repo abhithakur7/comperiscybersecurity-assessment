@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
+    "test:db": "node --test db/tests/*.test.ts",
     "typecheck": "tsc",
     "schema:check": "node scripts/check-graphql.mjs part1/schema.graphql"
   },
