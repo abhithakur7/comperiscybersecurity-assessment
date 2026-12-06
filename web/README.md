@@ -55,4 +55,16 @@ Vite forwards `/graphql` to the API on port 4000, so the browser stays on one or
 
 ## State management and component architecture
 
-*To be written from the author's bullet points (200–300 words).*
+**Server data lives in Apollo Client.** Its cache, with `relayStylePagination`, merges each column's pages into one list, so the board has no hand-written paging state: "Load more" asks for the next page and the cache appends it.
+
+**One Apollo client per dev user.** Switching user creates a new client with an empty cache, so the board can't show the previous user's cached tasks.
+
+**One filter, owned by TaskBoard.** TaskBoard keeps the filter state and passes it down. The columns, the summary stats and the chart all query with that same filter, so their numbers always match.
+
+**Each column runs its own query** and pages on its own. A big Done column loads in its own pages and doesn't slow the other columns.
+
+**Overdue comes from the API.** Cards and counts use the API's `isOverdue`, so the browser never decides what is overdue.
+
+**Loading, error and empty states per column.** Each column shows its own skeleton, error or "No tasks" state. A failed "Load more" keeps the cards already shown.
+
+**Small components.** TaskBoard owns the filter, App owns the dev user and its client, and each column owns its own query. The rest (the filter bar, the summary strip, the cards and the state components) just render their props.
