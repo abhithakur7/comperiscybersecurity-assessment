@@ -23,7 +23,7 @@ import {
   type ActivityAction,
 } from '../../db/schema.ts';
 import type { Queryable } from './app.ts';
-import { badInput, notFound, requireRole, uuidArg, type Context } from './context.ts';
+import { badInput, notFound, requireRole, roleAtLeast, uuidArg, type Context } from './context.ts';
 import { lockTask, writtenTask, type TaskRow } from './tasks.ts';
 
 /** The inputs as the resolvers receive them: Priority is already 0-4 (resolvers.ts). */
@@ -63,15 +63,21 @@ async function checkStatus(tx: Queryable, projectId: string, statusId: string): 
   return id;
 }
 
-/** Null stays null (unassigned). Anyone else must be a member of the task's organization. */
+/**
+ * Null stays null (unassigned). Anyone else must be MEMBER or above in the task's
+ * organization: a viewer can't work on a task, so can't be assigned one. The foreign key
+ * only checks membership, so this rule lives here. It applies when a task is assigned;
+ * tasks assigned before it (or to someone later demoted) keep their assignee.
+ */
 async function checkAssignee(tx: Queryable, organizationId: string, assigneeId: string | null): Promise<string | null> {
   if (assigneeId === null) return null;
   const id = uuidArg(assigneeId, 'assigneeId');
   const [row] = await tx
-    .select({ userId: organizationMembers.userId })
+    .select({ role: organizationMembers.role })
     .from(organizationMembers)
     .where(and(eq(organizationMembers.organizationId, organizationId), eq(organizationMembers.userId, id)));
   if (!row) throw badInput("assigneeId is not a member of the task's organization");
+  if (!roleAtLeast(row.role, 'member')) throw badInput("assigneeId is a viewer, and viewers can't be assigned tasks");
   return id;
 }
 

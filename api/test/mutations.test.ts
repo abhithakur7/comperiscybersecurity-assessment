@@ -281,6 +281,29 @@ test('updateTask: a wrong id, an empty title or a null status is rejected, and n
   assert.deepEqual(await activityOf(api.pool, id), []);
 });
 
+test('a viewer can’t be assigned a task; a member, admin or owner can', async () => {
+  // Creating with a viewer as assignee writes nothing.
+  const before = await writeCounts(api.pool);
+  const create = await api.gql(member, CREATE, { input: { projectId: project.id, title: 'Task', assigneeId: viewer } });
+  assert.equal(refusal(create), 'BAD_USER_INPUT');
+  assert.match(create.errors![0].message, /viewer/);
+  assert.deepEqual(await writeCounts(api.pool), before);
+
+  // Reassigning to a viewer leaves the assignee as it was, with no activity row.
+  const id = await createTask(api.pool, project, { creatorId: owner, assigneeId: member });
+  const update = await api.gql(owner, UPDATE, { id, input: { assigneeId: viewer } });
+  assert.equal(refusal(update), 'BAD_USER_INPUT');
+  assert.equal((await taskRow(api.pool, id)).assignee_id, member);
+  assert.deepEqual(await activityOf(api.pool, id), []);
+
+  // Every role from MEMBER up can be assigned.
+  for (const assignee of [member, admin, owner]) {
+    const res = await api.gql(owner, UPDATE, { id, input: { assigneeId: assignee } });
+    assert.equal(res.errors, undefined);
+    assert.equal(res.data.updateTask.assignee.id, assignee);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // deleteTask
 // ---------------------------------------------------------------------------

@@ -216,6 +216,7 @@ input CreateTaskInput {
   description: String
   "Defaults to the project's first status."
   statusId: ID
+  "MEMBER or above in the task's organization: viewers can't be assigned."
   assigneeId: ID
   "Defaults to the organization's defaultTaskPriority."
   priority: Priority
@@ -228,6 +229,7 @@ input UpdateTaskInput {
   title: String
   description: String
   statusId: ID
+  "MEMBER or above in the task's organization: viewers can't be assigned."
   assigneeId: ID
   priority: Priority
   dueDate: Date
@@ -258,8 +260,8 @@ Errors, by extensions.code:
   but restoreTask) the task is soft-deleted.
 - FORBIDDEN: the caller's role in the task's organization is below @requiresRole.
 - BAD_USER_INPUT: an id in the input isn't the project's or the organization's (a status of
-  another project, an assignee who isn't a member, another organization's label), or a
-  required value is empty.
+  another project, an assignee who isn't a member, another organization's label), the
+  assignee is a viewer, or a required value is empty.
 """
 type Mutation {
   createTask(input: CreateTaskInput!): Task! @requiresRole(role: MEMBER)

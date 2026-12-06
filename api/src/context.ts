@@ -40,6 +40,7 @@ export const notFound = (what: string) => new GraphQLError(`${what} not found.`,
 
 /** Roles in order: a higher role satisfies a lower one (part1/schema.graphql). */
 const RANK: Record<Role, number> = { viewer: 0, member: 1, admin: 2, owner: 3 };
+export const roleAtLeast = (role: Role, min: Role) => RANK[role] >= RANK[min];
 
 /**
  * Enforces @requiresRole: the caller's role in the organization must be `min` or higher.
@@ -48,7 +49,7 @@ const RANK: Record<Role, number> = { viewer: 0, member: 1, admin: 2, owner: 3 };
  */
 export function requireRole(ctx: Context, organizationId: string, min: Role): void {
   const role = ctx.roles.get(organizationId);
-  if (role === undefined || RANK[role] < RANK[min]) {
+  if (role === undefined || !roleAtLeast(role, min)) {
     throw new GraphQLError(`This needs the ${min} role or higher in the task's organization.`, {
       extensions: { code: 'FORBIDDEN' },
     });
