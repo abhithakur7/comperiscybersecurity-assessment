@@ -18,7 +18,11 @@ import { hashPassword, verifyPassword } from '../../db/password.ts';
 import { sessions, users } from '../../db/schema.ts';
 import type { Db } from './app.ts';
 
-export const SESSION_COOKIE = 'session';
+/**
+ * Named for the app: a browser sends a host's cookies to every port on it, so a plain `session`
+ * set by another app on localhost would overwrite this one.
+ */
+export const SESSION_COOKIE = 'taskboard_session';
 /** A session ends this long after login; using it doesn't extend it. */
 const SESSION_DAYS = 7;
 

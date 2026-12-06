@@ -49,12 +49,12 @@ function sessionCookieOf(response: Response) {
   assert.ok(header, 'no Set-Cookie header');
   const [pair, ...attributes] = header.split(';').map((part) => part.trim());
   const [name, token] = pair.split('=');
-  assert.equal(name, 'session');
+  assert.equal(name, 'taskboard_session');
   return { token, attributes };
 }
 
 async function viewerWith(token: string) {
-  const response = await jsonPost('/graphql', { query: '{ viewer { id } }' }, { cookie: `session=${token}` });
+  const response = await jsonPost('/graphql', { query: '{ viewer { id } }' }, { cookie: `taskboard_session=${token}` });
   return { status: response.status, viewerId: (await response.json()).data?.viewer.id };
 }
 
@@ -148,7 +148,7 @@ test('login and logout take only a POST with a JSON body', async () => {
   const token = await createSession(api.pool, ada);
   const formLogout = await api.request('/auth/logout', {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: `session=${token}` },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: `taskboard_session=${token}` },
   });
   assert.equal(formLogout.status, 415);
   assert.equal((await viewerWith(token)).status, 200, 'the session survives');
@@ -170,7 +170,7 @@ test('logout deletes the session and clears the cookie', async () => {
   const { token } = sessionCookieOf(await login('ada@example.test', PASSWORD));
   assert.equal((await viewerWith(token)).status, 200);
 
-  const response = await jsonPost('/auth/logout', {}, { cookie: `session=${token}` });
+  const response = await jsonPost('/auth/logout', {}, { cookie: `taskboard_session=${token}` });
   assert.equal(response.status, 204);
   const cleared = sessionCookieOf(response);
   assert.equal(cleared.token, '');
@@ -189,7 +189,7 @@ test('login replaces the browser’s previous session and drops the user’s exp
   assert.equal(await sessionExists(expired), false);
 
   // Someone else logs in on the same browser, which still sends Ada's cookie.
-  const { token: second } = sessionCookieOf(await login('bob@example.test', PASSWORD, { cookie: `session=${first}` }));
+  const { token: second } = sessionCookieOf(await login('bob@example.test', PASSWORD, { cookie: `taskboard_session=${first}` }));
   assert.notEqual(second, first);
   assert.equal(await sessionExists(first), false);
   assert.deepEqual(await viewerWith(second), { status: 200, viewerId: bob });
@@ -207,7 +207,7 @@ test('passwords are stored as salted scrypt hashes', async () => {
 });
 
 test('CSRF: a mutation sent as a form, multipart or text/plain is refused, even with a live session', async () => {
-  const cookie = `session=${await createSession(api.pool, ada)}`;
+  const cookie = `taskboard_session=${await createSession(api.pool, ada)}`;
   const mutation = `mutation { createTask(input: { projectId: "${project.id}", title: "Forged" }) { id } }`;
   const multipart = new FormData();
   multipart.set('operations', JSON.stringify({ query: mutation }));
@@ -239,7 +239,7 @@ test('CSRF: a mutation sent as a form, multipart or text/plain is refused, even 
 });
 
 test('CORS: no other origin is allowed to read answers or pass a preflight', async () => {
-  const cookie = `session=${await createSession(api.pool, ada)}`;
+  const cookie = `taskboard_session=${await createSession(api.pool, ada)}`;
   const response = await jsonPost('/graphql', { query: '{ viewer { id } }' }, { cookie, origin: 'https://evil.example' });
   assert.equal(response.headers.get('access-control-allow-origin'), null);
   assert.equal(response.headers.get('access-control-allow-credentials'), null);

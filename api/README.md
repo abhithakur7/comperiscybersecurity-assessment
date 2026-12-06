@@ -159,7 +159,7 @@ Added before Part 3, with approval (`docs/ASSUMPTIONS.md` #13). It replaces the 
 - **Passwords:** scrypt with OWASP's parameters (N=2^17, r=8, p=1), in [`db/password.ts`](../db/password.ts). Each hash keeps its parameters, so the cost can be raised later.
 - **One answer for every failed login.** A wrong password, an unknown email and a user without a password get the same status and body. An unknown email is checked against a dummy hash, so it takes as long (about 240 ms each in the tests).
 - **Sessions** are rows in `sessions` (migration 0002) and last 7 days from login. The cookie holds a random 32-byte token, and the row's id is its SHA-256, so the table can't be turned back into cookies. The lookup joins the query that already loads the caller's memberships, so the batching test still counts 5 queries.
-- **The cookie:** `session=…; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800`, plus `Secure` when `NODE_ENV=production`.
+- **The cookie:** `taskboard_session=…; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800`, plus `Secure` when `NODE_ENV=production`. It is named for the app because a browser sends a host's cookies to every port on it: a plain `session` from another app on `localhost` would overwrite it.
 - **CSRF and CORS, in three layers:**
   1. `SameSite=Strict`: requests started by other sites carry no cookie.
   2. `cors: false`: no other origin may read answers or pass a preflight. Yoga's default echoes any origin with credentials.

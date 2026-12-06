@@ -23,11 +23,12 @@ import {
 let X: string, Y: string, loner: string;
 let orgA: string, orgB: string, projectA: string, projectB: string;
 let tasksA: string[], tasksB: string[], deletedA: string;
-let expiredSession: string;
+let expiredSession: string, liveSession: string;
 
 const api = setupApi(async (pool) => {
   [X, Y, loner] = [await createUser(pool, 'X'), await createUser(pool, 'Y'), await createUser(pool, 'No orgs')];
   expiredSession = await createSession(pool, X, '-1 minute');
+  liveSession = await createSession(pool, X);
   orgA = await createOrg(pool);
   orgB = await createOrg(pool);
   await addMember(pool, orgA, X, 'owner');
@@ -138,9 +139,11 @@ test('a user in no organization sees nothing', async () => {
 test('requests without a live session are rejected before any resolver runs', async () => {
   const cases: [string, Record<string, string>][] = [
     ['no cookie', {}],
-    ['a malformed cookie', { cookie: 'session=not-a-token' }],
-    ['an unknown token', { cookie: `session=${randomBytes(32).toString('base64url')}` }],
-    ['an expired session', { cookie: `session=${expiredSession}` }],
+    ['a malformed cookie', { cookie: 'taskboard_session=not-a-token' }],
+    ['an unknown token', { cookie: `taskboard_session=${randomBytes(32).toString('base64url')}` }],
+    ['an expired session', { cookie: `taskboard_session=${expiredSession}` }],
+    // Only the app's own cookie name counts, not another local app's `session`.
+    ['a live token under another cookie name', { cookie: `session=${liveSession}` }],
     // The old login stub's header, with a real user's id: it names nobody now.
     ['x-user-id without a cookie', { 'x-user-id': X }],
   ];

@@ -127,7 +127,7 @@ Added before Part 3, with approval (`docs/ASSUMPTIONS.md` #13), on the API's log
 
 Checked in the browser, against the live API and the seeded data:
 - A wrong password shows the message; the right one shows Ada's board, which survives a reload.
-- Page scripts can't read the `session` cookie.
+- Page scripts can't read the session cookie.
 - Log out shows the login page, the API then answers 401, and Back stays on the login page.
 - Eli, logging in with the email in capitals, sees only Acme's two projects, with no "Add task" and no card menu.
 - With Eli's session deleted in the database, the next request (ticking "Overdue only") shows the login page.

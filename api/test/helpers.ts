@@ -88,7 +88,7 @@ export function setupApi(fixtures: (pool: pg.Pool) => Promise<void>) {
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (userId) {
         if (!tokens.has(userId)) tokens.set(userId, createSession(pool, userId));
-        headers.cookie = `session=${await tokens.get(userId)}`;
+        headers.cookie = `taskboard_session=${await tokens.get(userId)}`;
       }
       const response = await yoga.fetch('http://test/graphql', {
         method: 'POST',
