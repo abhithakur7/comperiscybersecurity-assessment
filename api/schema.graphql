@@ -4,7 +4,8 @@
 # Part 1 lacked (critique N5). Types and fields keep their Part 1 names and meaning. The task
 # mutations go beyond the brief (docs/ASSUMPTIONS.md #11) and follow Part 1's design.
 #
-# Authorization: the caller is identified by the dev-only login stub (the x-user-id header).
+# Authorization: the caller is the user whose session cookie comes with the request (POST
+# /auth/login, beyond the brief: docs/ASSUMPTIONS.md #13; no session, no answer).
 # A caller sees an object only if they belong to its organization. Anything else comes back
 # as null or as an empty list, never as an error that would confirm it exists.
 

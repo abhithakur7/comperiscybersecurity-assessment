@@ -7,6 +7,10 @@
  *   Fixtures run inside the same hook because node:test starts root-level `before` hooks
  *   without waiting for the previous one to finish.
  * - gql() sends a request through the real Yoga app, as a given user, without opening a port.
+ *   It logs in the way the board does after login: with a session cookie. The session row is
+ *   written into the test database with plain SQL (createSession), so the app has no test-only
+ *   way in, and every request goes through the same session lookup as the board's.
+ * - request() sends any other request: /auth routes, other content types, other headers.
  * - queries records every SQL statement the app sends, for the batching test.
  * - The fixture builders write with plain SQL, so the data under test doesn't depend on the
  *   code under test.
@@ -14,7 +18,7 @@
  * Needs the compose database: `pnpm db:up`.
  */
 import { existsSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { after, before } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +52,8 @@ export function setupApi(fixtures: (pool: pg.Pool) => Promise<void>) {
   const pool = new pg.Pool({ connectionString: testUrl.toString() }); // connects lazily
   const queries: string[] = [];
   const yoga = createApp(createDb(pool, { logQuery: (query) => void queries.push(query) }));
+  /** One session per user, created on the user's first gql() call. */
+  const tokens = new Map<string, Promise<string>>();
 
   before(async () => {
     await admin.connect();
@@ -77,10 +83,13 @@ export function setupApi(fixtures: (pool: pg.Pool) => Promise<void>) {
   return {
     pool,
     queries,
-    /** Runs a GraphQL request as `userId` (null: no x-user-id header). */
+    /** Runs a GraphQL request as `userId`, with a session cookie (null: no cookie). */
     async gql(userId: string | null, query: string, variables?: Record<string, unknown>): Promise<GqlResult> {
       const headers: Record<string, string> = { 'content-type': 'application/json' };
-      if (userId) headers['x-user-id'] = userId;
+      if (userId) {
+        if (!tokens.has(userId)) tokens.set(userId, createSession(pool, userId));
+        headers.cookie = `session=${await tokens.get(userId)}`;
+      }
       const response = await yoga.fetch('http://test/graphql', {
         method: 'POST',
         headers,
@@ -88,6 +97,8 @@ export function setupApi(fixtures: (pool: pg.Pool) => Promise<void>) {
       });
       return { status: response.status, ...((await response.json()) as object) };
     },
+    /** Any request to the app, e.g. `request('/auth/login', { method: 'POST', ... })`. */
+    request: (path: string, init: RequestInit = {}) => yoga.fetch(`http://test${path}`, init),
   };
 }
 
@@ -95,12 +106,27 @@ export function setupApi(fixtures: (pool: pg.Pool) => Promise<void>) {
 // Fixtures
 // ---------------------------------------------------------------------------
 
-export async function createUser(pool: pg.Pool, name: string): Promise<string> {
-  const { rows } = await pool.query<{ id: string }>(
-    `insert into users (email, name) values ($1, $2) returning id`,
-    [`${randomUUID()}@example.test`, name],
-  );
+export async function createUser(pool: pg.Pool, name: string, email = `${randomUUID()}@example.test`): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(`insert into users (email, name) values ($1, $2) returning id`, [
+    email,
+    name,
+  ]);
   return rows[0].id;
+}
+
+/**
+ * A session for `userId`, as login creates one; returns the cookie's token. The stored id is
+ * the token's SHA-256, computed by Postgres, not by the app. `expiresIn` is a Postgres interval
+ * (negative for an expired session).
+ */
+export async function createSession(pool: pg.Pool, userId: string, expiresIn = '1 hour'): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  await pool.query(
+    `insert into sessions (id, user_id, expires_at)
+     values (encode(sha256(convert_to($1, 'UTF8')), 'hex'), $2, now() + $3::interval)`,
+    [token, userId, expiresIn],
+  );
+  return token;
 }
 
 /** An organization with its settings row, unless `settings: false`. */

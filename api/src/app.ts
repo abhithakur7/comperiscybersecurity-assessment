@@ -6,8 +6,10 @@ import { readFileSync } from 'node:fs';
 import type { Logger } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
+import { useCSRFPrevention } from '@graphql-yoga/plugin-csrf-prevention';
 import { createSchema, createYoga } from 'graphql-yoga';
 import type pg from 'pg';
+import { useAuthRoutes } from './auth.ts';
 import { createContext, type Context } from './context.ts';
 import { resolvers } from './resolvers.ts';
 
@@ -27,6 +29,18 @@ export function createApp(db: Db) {
   return createYoga({
     schema: createSchema<Context>({ typeDefs, resolvers }),
     context: ({ request }) => createContext(db, request),
+    // A session cookie logs the caller in, so other origins must get nothing (docs/ASSUMPTIONS.md
+    // #13). The board calls the API through the Vite proxy on its own origin and needs no CORS.
+    // Yoga's default would echo any Origin back with Access-Control-Allow-Credentials: true.
+    cors: false,
+    plugins: [
+      // Refuses form, multipart, text/plain and content-type-less requests, which a page on
+      // another origin can send without a preflight, unless they carry x-graphql-yoga-csrf.
+      // JSON passes: a browser must preflight it, and cors: false refuses the preflight.
+      useCSRFPrevention(),
+      // POST /auth/login and /auth/logout.
+      useAuthRoutes(db),
+    ],
     // Errors the resolvers didn't raise on purpose (SQL errors and the like) reach the
     // client as "Unexpected error.", never with their message.
     maskedErrors: true,

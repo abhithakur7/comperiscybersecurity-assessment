@@ -1,6 +1,7 @@
 /**
- * Serves the API over HTTP. `pnpm api:dev` from the repo root, then open
- * http://localhost:4000/graphql (GraphiQL) and send an x-user-id header from `pnpm db:seed`.
+ * Serves the API over HTTP. `pnpm api:dev` from the repo root. Log in first: POST /auth/login
+ * with a seeded user (api/README.md), or on the board; GraphiQL at
+ * http://localhost:4000/graphql then sends the session cookie.
  */
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';

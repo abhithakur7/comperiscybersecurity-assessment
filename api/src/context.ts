@@ -3,10 +3,11 @@
  * request's DataLoaders. Every authorization decision in the resolvers reads `roles` or
  * `orgIds` from here, so it costs no query per object (critique N3).
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
-import { organizationMembers, users, type Role } from '../../db/schema.ts';
+import { organizationMembers, sessions, users, type Role } from '../../db/schema.ts';
 import type { Db } from './app.ts';
+import { readSessionToken, sessionId } from './auth.ts';
 import { createLoaders, type Loaders } from './loaders.ts';
 
 export type Context = {
@@ -57,31 +58,34 @@ export function requireRole(ctx: Context, organizationId: string, min: Role): vo
 }
 
 const unauthenticated = () =>
-  new GraphQLError('Missing or unknown x-user-id header.', {
+  new GraphQLError('Not logged in, or the session has expired.', {
     extensions: { code: 'UNAUTHENTICATED', http: { status: 401 } },
   });
 
 /**
- * The dev-only login stub (docs/ASSUMPTIONS.md): the caller is whichever user id the
- * x-user-id header names. It must be an existing user; anything else is rejected before
- * any resolver runs. Real authentication would replace only this function.
+ * The caller is the user whose session the request's cookie names (login: src/auth.ts). No
+ * cookie, or a session that is unknown or expired, is rejected before any resolver runs. The
+ * cookie is the only way in: no header or test setting can name a user.
  */
 export async function createContext(db: Db, request: Request): Promise<Context> {
-  const viewerId = request.headers.get('x-user-id')?.trim();
-  if (!viewerId || !UUID.test(viewerId)) throw unauthenticated();
+  const token = readSessionToken(request);
+  if (!token) throw unauthenticated();
 
-  // One query: the user (to check they exist) and all their memberships.
+  // One query: the live session, its user, and all their memberships.
   const rows = await db
     .select({
+      userId: users.id,
       name: users.name,
       avatarUrl: users.avatarUrl,
       organizationId: organizationMembers.organizationId,
       role: organizationMembers.role,
     })
-    .from(users)
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
     .leftJoin(organizationMembers, eq(organizationMembers.userId, users.id))
-    .where(eq(users.id, viewerId));
+    .where(and(eq(sessions.id, sessionId(token)), gt(sessions.expiresAt, sql`now()`)));
   if (rows.length === 0) throw unauthenticated();
+  const viewerId = rows[0].userId;
 
   const roles = new Map<string, Role>();
   for (const { organizationId, role } of rows) if (organizationId && role) roles.set(organizationId, role);

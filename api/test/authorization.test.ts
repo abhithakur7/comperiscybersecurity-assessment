@@ -6,11 +6,13 @@
  * Run with `pnpm test:api` (the compose database must be up: `pnpm db:up`).
  */
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import {
   addMember,
   createOrg,
   createProject,
+  createSession,
   createTask,
   createUser,
   ids,
@@ -21,9 +23,11 @@ import {
 let X: string, Y: string, loner: string;
 let orgA: string, orgB: string, projectA: string, projectB: string;
 let tasksA: string[], tasksB: string[], deletedA: string;
+let expiredSession: string;
 
 const api = setupApi(async (pool) => {
   [X, Y, loner] = [await createUser(pool, 'X'), await createUser(pool, 'Y'), await createUser(pool, 'No orgs')];
+  expiredSession = await createSession(pool, X, '-1 minute');
   orgA = await createOrg(pool);
   orgB = await createOrg(pool);
   await addMember(pool, orgA, X, 'owner');
@@ -131,11 +135,24 @@ test('a user in no organization sees nothing', async () => {
   assert.deepEqual(res.data, { viewer: { assignedTasks: { edges: [] }, memberships: [] }, project: null });
 });
 
-test('requests without a known user are rejected before any resolver runs', async () => {
-  for (const user of [null, 'not-a-uuid', '00000000-0000-7000-8000-000000000000']) {
-    const res = await api.gql(user, `{ viewer { id } }`);
-    assert.equal(res.status, 401, `x-user-id ${user}`);
-    assert.equal(res.errors?.[0].extensions?.code, 'UNAUTHENTICATED');
-    assert.equal(res.data, undefined);
+test('requests without a live session are rejected before any resolver runs', async () => {
+  const cases: [string, Record<string, string>][] = [
+    ['no cookie', {}],
+    ['a malformed cookie', { cookie: 'session=not-a-token' }],
+    ['an unknown token', { cookie: `session=${randomBytes(32).toString('base64url')}` }],
+    ['an expired session', { cookie: `session=${expiredSession}` }],
+    // The old login stub's header, with a real user's id: it names nobody now.
+    ['x-user-id without a cookie', { 'x-user-id': X }],
+  ];
+  for (const [name, headers] of cases) {
+    const response = await api.request('/graphql', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ query: '{ viewer { id } }' }),
+    });
+    const res = await response.json();
+    assert.equal(response.status, 401, name);
+    assert.equal(res.errors?.[0].extensions?.code, 'UNAUTHENTICATED', name);
+    assert.equal(res.data, undefined, name);
   }
 });
