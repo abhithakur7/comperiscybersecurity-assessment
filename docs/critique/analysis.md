@@ -24,8 +24,10 @@ Where I disagree is N1, which I think is overrated. The critique ranks it High, 
 
 1. **S2: an ADMIN can demote or remove an OWNER.** As written, an ADMIN can demote any OWNER to VIEWER, remove every OWNER except the last, and demote or remove every other ADMIN. The role rule is cheap to fix: it has to check the target's role as well as the caller's. The database should also refuse an organization with zero owners, which it accepts today. That part needs a trigger that locks the organization row, so that two concurrent demotions can't both succeed.
 2. **S1: the `assignedTasks` leak.** `assignedTasks` can be reached on any user, and the documented query filters only on the assignee. If a resolver reuses that query for anyone other than the caller, a member of one organization can list a shared user's tasks in another. The fix is to check who is asking and limit the query to the caller's organizations. Like N1, this is Suspected, because the resolvers don't exist yet. It is still a fix-first item: a leak costs far more than slow pages, and one check prevents it.
-3. **P2: board column paging.** One index on `(project_id, status_id, id)` took the last page from 270 ms to 0.05 ms. It fixes default paging by `id`. Other sort orders still read the whole column, which is fine at our size.
+3. **P2: board column paging.** One index on `(project_id, status_id, id)` took the last page from 270 ms to 0.05 ms. It fixes default paging by `id`. Other sort orders still read the whole column, which is fine at our size. The cost is size: on the critique's 1.2M tasks the new index is 76 MB, against 9.1 MB for the one it replaces, and column counts run at the same speed. That is worth it.
 
 ## What can wait
 
 **P3, "my overdue tasks".** I would fix this later. The fix brings back `closed_at`, the stored copy that v1 replaced with a join on the status. In the critique's test a typical user's query took 0.9 ms. A heavy user with 13,426 finished tasks took 26 ms, because the query read 13,017 index entries to return 50 rows. That is still fine at our size. I'll revisit it as we approach 100x.
+
+The S2 trigger and the P2 index shipped as migration 0001. The S2 role rule and the S1 check are Part 2 requirements, recorded in [`docs/migration-0001.md`](../migration-0001.md).
