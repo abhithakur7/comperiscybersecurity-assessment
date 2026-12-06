@@ -1,11 +1,19 @@
 # Task 2.1: the Task Board API.
 #
-# A working slice of the Part 1 schema (part1/schema.graphql), read-only, plus the summary
-# query that Part 1 lacked (critique N5). Types and fields keep their Part 1 names and meaning.
+# A working slice of the Part 1 schema (part1/schema.graphql), plus the summary query that
+# Part 1 lacked (critique N5). Types and fields keep their Part 1 names and meaning. The task
+# mutations go beyond the brief (docs/ASSUMPTIONS.md #11) and follow Part 1's design.
 #
 # Authorization: the caller is identified by the dev-only login stub (the x-user-id header).
 # A caller sees an object only if they belong to its organization. Anything else comes back
 # as null or as an empty list, never as an error that would confirm it exists.
+
+"""
+The minimum organization role for a mutation, as in Part 1. Roles are ordered
+OWNER > ADMIN > MEMBER > VIEWER, and a higher role satisfies a lower one. The directive only
+documents the rule: each resolver enforces it (requireRole in src/context.ts).
+"""
+directive @requiresRole(role: Role!) on FIELD_DEFINITION
 
 "ISO-8601 timestamp with timezone, e.g. 2026-12-06T10:15:00.000Z."
 scalar DateTime
@@ -143,6 +151,9 @@ type Task {
   "True when dueDate is before today (org timezone) and the status category is not COMPLETED or CANCELED."
   isOverdue: Boolean!
   labels: [Label!]!
+  "Set when the task is soft-deleted. Queries never return deleted tasks, so only deleteTask's result has it."
+  deletedAt: DateTime
+  deletedBy: User
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -199,6 +210,30 @@ input TaskFilter {
   overdue: Boolean
 }
 
+input CreateTaskInput {
+  projectId: ID!
+  title: String!
+  description: String
+  "Defaults to the project's first status."
+  statusId: ID
+  assigneeId: ID
+  "Defaults to the organization's defaultTaskPriority."
+  priority: Priority
+  dueDate: Date
+  labelIds: [ID!]
+}
+
+"Omitted fields are left unchanged; an explicit null clears a nullable field."
+input UpdateTaskInput {
+  title: String
+  description: String
+  statusId: ID
+  assigneeId: ID
+  priority: Priority
+  dueDate: Date
+  labelIds: [ID!]
+}
+
 # ---------------------------------------------------------------------------
 # Root
 # ---------------------------------------------------------------------------
@@ -210,4 +245,27 @@ type Query {
   project(id: ID!): Project
   "Null if the task doesn't exist, is soft-deleted, or is in an organization the caller doesn't belong to."
   task(id: ID!): Task
+}
+
+"""
+The task mutations from part1/schema.graphql. Moving a card to another column is updateTask
+with only statusId. Every change writes task activity rows in the same transaction, and a
+refused or failed mutation writes nothing.
+
+Errors, by extensions.code:
+- NOT_FOUND: the task or project doesn't exist, is in an organization the caller doesn't
+  belong to (the same answer, so it never confirms the task exists), or (for every mutation
+  but restoreTask) the task is soft-deleted.
+- FORBIDDEN: the caller's role in the task's organization is below @requiresRole.
+- BAD_USER_INPUT: an id in the input isn't the project's or the organization's (a status of
+  another project, an assignee who isn't a member, another organization's label), or a
+  required value is empty.
+"""
+type Mutation {
+  createTask(input: CreateTaskInput!): Task! @requiresRole(role: MEMBER)
+  updateTask(id: ID!, input: UpdateTaskInput!): Task! @requiresRole(role: MEMBER)
+  "Soft delete: the task is hidden but kept, with its history, and can be restored."
+  deleteTask(id: ID!): Task! @requiresRole(role: MEMBER)
+  "Undoes deleteTask. ADMIN and above, so restores are a deliberate act."
+  restoreTask(id: ID!): Task! @requiresRole(role: ADMIN)
 }

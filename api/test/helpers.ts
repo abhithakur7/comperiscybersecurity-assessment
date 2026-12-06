@@ -210,3 +210,36 @@ export const ids = (connection: { edges: { node: { id: string } }[] }) => connec
 
 /** The same ids, sorted, for comparing sets. */
 export const sorted = (values: string[]) => [...values].sort();
+
+// ---------------------------------------------------------------------------
+// Reading back what the mutations wrote
+// ---------------------------------------------------------------------------
+
+export type ActivityRow = {
+  actorId: string | null;
+  action: string;
+  field: string | null;
+  oldValue: unknown;
+  newValue: unknown;
+};
+
+/** A task's activity rows, oldest first. */
+export async function activityOf(pool: pg.Pool, taskId: string): Promise<ActivityRow[]> {
+  const { rows } = await pool.query<ActivityRow>(
+    `select actor_id as "actorId", action, field, old_value as "oldValue", new_value as "newValue"
+     from task_activities where task_id = $1 order by id`,
+    [taskId],
+  );
+  return rows;
+}
+
+/** Row counts of every table a task mutation writes, to prove a refused one wrote nothing. */
+export async function writeCounts(pool: pg.Pool) {
+  const { rows } = await pool.query<{ tasks: number; taskLabels: number; activities: number; deleted: number }>(
+    `select (select count(*)::int from tasks) as tasks,
+            (select count(*)::int from task_labels) as "taskLabels",
+            (select count(*)::int from task_activities) as activities,
+            (select count(*)::int from tasks where deleted_at is not null) as deleted`,
+  );
+  return rows[0];
+}

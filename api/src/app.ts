@@ -4,13 +4,16 @@
  */
 import { readFileSync } from 'node:fs';
 import type { Logger } from 'drizzle-orm';
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { createSchema, createYoga } from 'graphql-yoga';
 import type pg from 'pg';
 import { createContext, type Context } from './context.ts';
 import { resolvers } from './resolvers.ts';
 
 export type Db = NodePgDatabase;
+/** The database or a transaction on it: both run the same queries. */
+export type Queryable = PgDatabase<NodePgQueryResultHKT>;
 
 /** `logger` lets the tests count queries. */
 export function createDb(pool: pg.Pool, logger?: Logger): Db {

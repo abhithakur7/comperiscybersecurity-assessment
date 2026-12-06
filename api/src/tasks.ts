@@ -1,11 +1,13 @@
 /**
  * Every task read goes through this file: the page query, the single-task lookup and the
  * summary. They share one scope, one filter and one overdue rule, so a list, its counts
- * and a single task can't disagree, and no query can skip the tenant check.
+ * and a single task can't disagree, and no query can skip the tenant check. The two
+ * lookups the mutations use (lockTask, writtenTask) are here too, with the same
+ * organization condition.
  */
 import { and, asc, eq, gt, gte, inArray, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import { organizationSettings, projectStatuses, tasks } from '../../db/schema.ts';
-import type { Db } from './app.ts';
+import type { Db, Queryable } from './app.ts';
 import { badInput, uuidArg } from './context.ts';
 
 export const PAGE_SIZE_MAX = 100;
@@ -44,6 +46,8 @@ const taskRow = {
   dueDate: tasks.dueDate,
   createdAt: tasks.createdAt,
   updatedAt: tasks.updatedAt,
+  deletedAt: tasks.deletedAt,
+  deletedById: tasks.deletedById,
   isOverdue,
   status: {
     id: projectStatuses.id,
@@ -58,7 +62,7 @@ const taskRow = {
 const statusJoin = eq(projectStatuses.id, tasks.statusId);
 const settingsJoin = eq(organizationSettings.organizationId, tasks.organizationId);
 
-const selectTaskRows = (db: Db) =>
+const selectTaskRows = (db: Queryable) =>
   db.select(taskRow).from(tasks).innerJoin(projectStatuses, statusJoin).leftJoin(organizationSettings, settingsJoin);
 
 /**
@@ -145,6 +149,31 @@ export type TaskRow = Awaited<ReturnType<typeof taskPage>>['edges'][number]['nod
 export async function findTask(db: Db, orgIds: readonly string[], id: string): Promise<TaskRow | null> {
   const [row] = await selectTaskRows(db).where(scope(orgIds, eq(tasks.id, id))).limit(1);
   return row ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Lookups for the mutations (mutations.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * The task a mutation is about to change, soft-deleted or not (the mutation decides what a
+ * deleted one means), or null outside the caller's organizations. The row stays locked
+ * until the transaction ends, so concurrent writes to one task queue up and each activity
+ * row records the value it actually replaced.
+ */
+export async function lockTask(tx: Queryable, orgIds: readonly string[], id: string) {
+  const [row] = await tx
+    .select()
+    .from(tasks)
+    .where(and(inArray(tasks.organizationId, [...orgIds]), eq(tasks.id, id)))
+    .for('update');
+  return row ?? null;
+}
+
+/** A task as a mutation returns it, read inside the mutation's transaction: soft-deleted or not. */
+export async function writtenTask(tx: Queryable, orgIds: readonly string[], id: string): Promise<TaskRow> {
+  const [row] = await selectTaskRows(tx).where(and(inArray(tasks.organizationId, [...orgIds]), eq(tasks.id, id)));
+  return row;
 }
 
 // ---------------------------------------------------------------------------

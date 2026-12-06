@@ -7,11 +7,13 @@
  *   condition inside the SQL (tasks.ts); User.assignedTasks and User.memberships apply R2.
  * - Batching: object fields on a task (project, assignee, creator, labels) go through the
  *   request's DataLoaders (loaders.ts); status and isOverdue arrive with the task row.
+ * - Mutations: the task mutations are in mutations.ts, with their own authorization steps.
  */
 import { eq } from 'drizzle-orm';
 import { GraphQLError, GraphQLScalarType, Kind, type ConstValueNode } from 'graphql';
 import { tasks, type projects } from '../../db/schema.ts';
 import { uuidArg, type Context } from './context.ts';
+import { mutations } from './mutations.ts';
 import { findTask, taskCounts, taskPage, type TaskFilter, type TaskRow } from './tasks.ts';
 
 type UserRow = { id: string; name: string; avatarUrl: string | null };
@@ -85,6 +87,8 @@ export const resolvers = {
     task: (_: unknown, { id }: { id: string }, ctx: Context) => findTask(ctx.db, ctx.orgIds, uuidArg(id, 'id')),
   },
 
+  Mutation: mutations,
+
   User: {
     // R2: limited to organizations the caller shares (loaders.ts).
     memberships: (user: UserRow, _: unknown, ctx: Context) => ctx.loaders.membershipsByUser.load(user.id),
@@ -147,12 +151,14 @@ export const resolvers = {
       row.assigneeId ? ctx.loaders.user.load(row.assigneeId) : null,
   },
 
-  // Task.status and Task.isOverdue need no resolver: they are columns of the task row.
+  // Task.status, Task.isOverdue and Task.deletedAt need no resolver: they are columns of the task row.
   Task: {
     project: (task: TaskRow, _: unknown, ctx: Context) => ctx.loaders.project.load(task.projectId),
     assignee: (task: TaskRow, _: unknown, ctx: Context) =>
       task.assigneeId ? ctx.loaders.user.load(task.assigneeId) : null,
     creator: (task: TaskRow, _: unknown, ctx: Context) => ctx.loaders.user.load(task.creatorId),
     labels: (task: TaskRow, _: unknown, ctx: Context) => ctx.loaders.labelsByTask.load(task.id),
+    deletedBy: (task: TaskRow, _: unknown, ctx: Context) =>
+      task.deletedById ? ctx.loaders.user.load(task.deletedById) : null,
   },
 };

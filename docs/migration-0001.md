@@ -1,6 +1,6 @@
 # Migration 0001: the fix-first items from Task 1.3
 
-The Task 1.3 analysis (`docs/critique/analysis.md`) puts three critique findings first: S2, S1 and P2. Migration `db/migrations/0001_fix_first.sql` carries the database part of S2 and all of P2. The S2 role rule (R1) and the S1 check (R2) belong in resolvers. The Part 2 API builds R2; R1 is documented only, because Part 2 only needs task queries and the trigger already stops zero owners. v1 stays as the critique reviewed it, at commit `d1bf5a0`: `0000_v1_schema.sql` and `TECHNICAL.md` are unchanged.
+The Task 1.3 analysis (`docs/critique/analysis.md`) puts three critique findings first: S2, S1 and P2. Migration `db/migrations/0001_fix_first.sql` carries the database part of S2 and all of P2. The S2 role rule (R1) and the S1 check (R2) belong in resolvers. The Part 2 API builds R2; R1 is documented only, because Part 2 has no member mutations and the trigger already stops zero owners. v1 stays as the critique reviewed it, at commit `d1bf5a0`: `0000_v1_schema.sql` and `TECHNICAL.md` are unchanged.
 
 | Finding | Fixed in | Proof |
 |---|---|---|
@@ -53,7 +53,7 @@ Two triggers on `organization_members` fire when a row stops being an owner: a d
 - The API keeps its own last-owner check, so the error is clear. It maps the trigger's `organization_members_owner_required` to the same GraphQL error, because concurrent requests can still pass the API check.
 - These mutations run at READ COMMITTED, never REPEATABLE READ.
 
-**R1 is documented only.** Part 2 only needs task queries, and the 0001 trigger already stops an organization from losing its last owner. The Part 2 API has no member mutations, so R1 is the rule they must follow when they are added.
+**R1 is documented only.** The Part 2 API has task mutations but no member mutations, and the 0001 trigger already stops an organization from losing its last owner. R1 is the rule member mutations must follow when they are added.
 
 **R2 (S1).** `assignedTasks` always limits tasks to the caller's organizations, including when the user is the caller. An `organizationId` that isn't one of the caller's organizations returns nothing. `User.memberships` gets the same filter, because the critique found it has the same shape. TECHNICAL §2's "no membership check" query stays as v1 documented it. This is the corrected version (`$1` is the user, `$2` the caller):
 
