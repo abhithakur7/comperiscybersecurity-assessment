@@ -1,2 +1,5 @@
 node_modules/
 .env
+
+# Assessment brief (company document, kept out of the repo)
+*Take-Home Technical Assessment*.pdf
