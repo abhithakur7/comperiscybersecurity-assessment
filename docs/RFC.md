@@ -97,7 +97,7 @@ Measured in the browser for real users, at p75 and p95 over a week, split by pro
 | API server time | Unknown until Phase 0 | Column page p95 ≤ 100 ms. Summary p95 ≤ 200 ms. |
 | Guardrails | The Phase 0 baseline | The error rate and tasks moved per session are no worse than today. |
 
-The prototype's column page took 0.010 ms and its column counts about 30 ms on a 200,000-task project *(measured, warm cache)*, which leaves room under the API targets.
+The prototype's figures are database timings only: on a 200,000-task project, a column's last page took 0.010 ms and the column counts about 30 ms *(measured, warm cache)*. The API's server times are measured in Phase 0.
 
 ## 6. Rollout
 
