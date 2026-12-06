@@ -1,0 +1,213 @@
+# Task 2.1: the Task Board API.
+#
+# A working slice of the Part 1 schema (part1/schema.graphql), read-only, plus the summary
+# query that Part 1 lacked (critique N5). Types and fields keep their Part 1 names and meaning.
+#
+# Authorization: the caller is identified by the dev-only login stub (the x-user-id header).
+# A caller sees an object only if they belong to its organization. Anything else comes back
+# as null or as an empty list, never as an error that would confirm it exists.
+
+"ISO-8601 timestamp with timezone, e.g. 2026-12-06T10:15:00.000Z."
+scalar DateTime
+
+"Calendar date without time, e.g. 2026-12-24."
+scalar Date
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+"Stored as 0-4 so it sorts naturally."
+enum Priority {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+"""
+Every custom status belongs to one fixed category. "Done" and "overdue" are decided by
+the category, never by the status name.
+"""
+enum StatusCategory {
+  BACKLOG
+  UNSTARTED
+  STARTED
+  COMPLETED
+  CANCELED
+}
+
+# ---------------------------------------------------------------------------
+# Pagination: forward-only cursor connections, in task id (creation) order.
+# ---------------------------------------------------------------------------
+
+type PageInfo {
+  hasNextPage: Boolean!
+  "Always false: pages are fetched forward only, with first/after."
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type TaskEdge {
+  "Opaque. Pass it as `after` to get the tasks that follow this one."
+  cursor: String!
+  node: Task!
+}
+
+type TaskConnection {
+  edges: [TaskEdge!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Core types
+# ---------------------------------------------------------------------------
+
+type User {
+  id: ID!
+  name: String!
+  avatarUrl: String
+  "Memberships in organizations the caller also belongs to (all of them, for the caller)."
+  memberships: [OrganizationMember!]!
+  """
+  Tasks assigned to this user, limited to the caller's organizations even when this user is
+  in others. An organizationId the caller doesn't belong to returns no tasks.
+  Example: "my overdue tasks across projects" is viewer.assignedTasks(filter: { overdue: true }).
+  """
+  assignedTasks(organizationId: ID, filter: TaskFilter, first: Int = 50, after: String): TaskConnection!
+}
+
+"A tenant. The brief's \"workspace\" is the same thing."
+type Organization {
+  id: ID!
+  name: String!
+  slug: String!
+  "The caller's role in this organization."
+  viewerRole: Role!
+  "Sorted by name."
+  projects(includeArchived: Boolean = false): [Project!]!
+}
+
+type OrganizationMember {
+  organization: Organization!
+  user: User!
+  role: Role!
+  joinedAt: DateTime!
+}
+
+type Project {
+  id: ID!
+  organization: Organization!
+  name: String!
+  description: String
+  archivedAt: DateTime
+  "The project's board columns, in display order."
+  statuses: [ProjectStatus!]!
+  "Live tasks (soft-deleted ones are never listed), in id order. first must be 1-100."
+  tasks(filter: TaskFilter, first: Int = 50, after: String): TaskConnection!
+  "Counts over the same tasks that tasks(filter:) would list."
+  taskSummary(filter: TaskFilter): TaskSummary!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type ProjectStatus {
+  id: ID!
+  name: String!
+  category: StatusCategory!
+  color: String!
+  position: Int!
+}
+
+type Label {
+  id: ID!
+  name: String!
+  color: String!
+}
+
+type Task {
+  id: ID!
+  project: Project!
+  status: ProjectStatus!
+  assignee: User
+  creator: User!
+  title: String!
+  description: String
+  priority: Priority!
+  dueDate: Date
+  "True when dueDate is before today (org timezone) and the status category is not COMPLETED or CANCELED."
+  isOverdue: Boolean!
+  labels: [Label!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+# ---------------------------------------------------------------------------
+# Summary (task counts by status, overdue count, tasks per assignee)
+# ---------------------------------------------------------------------------
+
+type TaskSummary {
+  total: Int!
+  overdue: Int!
+  "Every status of the project, in board order, including those with no tasks."
+  byStatus: [StatusCount!]!
+  "Every priority, NONE to URGENT, including those with no tasks."
+  byPriority: [PriorityCount!]!
+  "Assignees with at least one task, most tasks first. A null assignee counts unassigned tasks."
+  byAssignee: [AssigneeCount!]!
+}
+
+type StatusCount {
+  status: ProjectStatus!
+  count: Int!
+}
+
+type PriorityCount {
+  priority: Priority!
+  count: Int!
+}
+
+type AssigneeCount {
+  "Null for unassigned tasks."
+  assignee: User
+  count: Int!
+}
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+
+"""
+All conditions are ANDed; values inside one list are ORed, so an empty list matches no tasks.
+Omit a field (or pass null) to leave it unfiltered.
+"""
+input TaskFilter {
+  statusIds: [ID!]
+  "Use null inside the list to include unassigned tasks."
+  assigneeIds: [ID]
+  priorities: [Priority!]
+  "Inclusive."
+  dueAfter: Date
+  "Inclusive."
+  dueBefore: Date
+  "true: only overdue tasks. false: only tasks that are not overdue."
+  overdue: Boolean
+}
+
+# ---------------------------------------------------------------------------
+# Root
+# ---------------------------------------------------------------------------
+
+type Query {
+  "The caller."
+  viewer: User!
+  "Null if the project doesn't exist or is in an organization the caller doesn't belong to."
+  project(id: ID!): Project
+  "Null if the task doesn't exist, is soft-deleted, or is in an organization the caller doesn't belong to."
+  task(id: ID!): Task
+}

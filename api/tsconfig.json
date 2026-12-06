@@ -1,0 +1,11 @@
+{
+  // Node runs these .ts files directly (type stripping), so only erasable syntax is
+  // allowed and relative imports keep their .ts extension.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

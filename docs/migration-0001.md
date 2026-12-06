@@ -1,13 +1,13 @@
 # Migration 0001: the fix-first items from Task 1.3
 
-The Task 1.3 analysis (`docs/critique/analysis.md`) puts three critique findings first: S2, S1 and P2. Migration `db/migrations/0001_fix_first.sql` carries the database part of S2 and all of P2. The S2 role rule and the S1 check belong in resolvers, so they are Part 2 requirements. v1 stays as the critique reviewed it, at commit `d1bf5a0`: `0000_v1_schema.sql` and `TECHNICAL.md` are unchanged.
+The Task 1.3 analysis (`docs/critique/analysis.md`) puts three critique findings first: S2, S1 and P2. Migration `db/migrations/0001_fix_first.sql` carries the database part of S2 and all of P2. The S2 role rule (R1) and the S1 check (R2) belong in resolvers. The Part 2 API builds R2; R1 is documented only, because Part 2 only needs task queries and the trigger already stops zero owners. v1 stays as the critique reviewed it, at commit `d1bf5a0`: `0000_v1_schema.sql` and `TECHNICAL.md` are unchanged.
 
 | Finding | Fixed in | Proof |
 |---|---|---|
 | S2: the database accepts zero owners (and C4's race) | 0001: trigger | `db/tests/owner-invariant.test.ts` |
 | P2: paging a board column | 0001: index | `db/probes/p2-board-page.sql` and `.log` |
-| S2: an ADMIN can demote or remove an OWNER | Part 2: R1 | Part 2 resolver tests |
-| S1: `assignedTasks` across tenants | Part 2: R2 | Part 2 resolver tests |
+| S2: an ADMIN can demote or remove an OWNER | R1, documented only | None: the Part 2 API has no member mutations |
+| S1: `assignedTasks` across tenants | Part 2: R2 | `api/test/authorization.test.ts` |
 
 ## 1. P2: the board column index
 
@@ -44,7 +44,7 @@ Two triggers on `organization_members` fire when a row stops being an owner: a d
 - **Isolation:** this holds under READ COMMITTED, the Postgres and Drizzle default, and under SERIALIZABLE. It does not hold under REPEATABLE READ (see §4).
 - **Not covered:** an organization created with no members. Nothing in the API creates organizations (analysis, "Organization lifecycle"), so the trigger guards member changes only.
 
-## 3. Part 2 requirements
+## 3. Resolver requirements
 
 **R1 (S2 role rule).** `updateMemberRole` and `removeMember` check the target's current role as well as the caller's:
 
@@ -53,7 +53,7 @@ Two triggers on `organization_members` fire when a row stops being an owner: a d
 - The API keeps its own last-owner check, so the error is clear. It maps the trigger's `organization_members_owner_required` to the same GraphQL error, because concurrent requests can still pass the API check.
 - These mutations run at READ COMMITTED, never REPEATABLE READ.
 
-This puts both mutations into the Part 2 slice, although the brief's Part 2 doesn't list member management.
+**R1 is documented only.** Part 2 only needs task queries, and the 0001 trigger already stops an organization from losing its last owner. The Part 2 API has no member mutations, so R1 is the rule they must follow when they are added.
 
 **R2 (S1).** `assignedTasks` always limits tasks to the caller's organizations, including when the user is the caller. An `organizationId` that isn't one of the caller's organizations returns nothing. `User.memberships` gets the same filter, because the critique found it has the same shape. TECHNICAL §2's "no membership check" query stays as v1 documented it. This is the corrected version (`$1` is the user, `$2` the caller):
 
@@ -74,9 +74,9 @@ LIMIT 50;
 
 On the critique's seed, user 1 belongs to organizations 1–5 and has 1,560 overdue tasks, all in organization 1. For user 11, a caller who belongs only to organization 2, the v1 query would return them; this one returns none. `memberships` with the same filter returns only organization 2.
 
-**Proof, in Part 2.**
-- **R1:** a table of resolver tests: the caller is OWNER or ADMIN, the target is OWNER, ADMIN or MEMBER, for each of the two mutations. When an ADMIN targets an OWNER or ADMIN, the result is FORBIDDEN and nothing is written. A further test checks that the trigger's error maps to the API's last-owner error.
-- **R2:** user X belongs to organizations A and B, and caller Y only to A.
+**Proof.**
+- **R1, when the mutations are built:** a table of resolver tests: the caller is OWNER or ADMIN, the target is OWNER, ADMIN or MEMBER, for each of the two mutations. When an ADMIN targets an OWNER or ADMIN, the result is FORBIDDEN and nothing is written. A further test checks that the trigger's error maps to the API's last-owner error.
+- **R2, in `api/test/authorization.test.ts`:** user X belongs to organizations A and B, and caller Y only to A.
   - `task.assignee.assignedTasks` returns only A's tasks.
   - `organizationId: B` returns nothing.
   - X's own `viewer.assignedTasks` returns both.

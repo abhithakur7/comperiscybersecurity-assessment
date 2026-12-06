@@ -13,9 +13,12 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
+    "db:seed": "node db/seed.ts",
     "test:db": "node --test db/tests/*.test.ts",
-    "typecheck": "tsc",
-    "schema:check": "node scripts/check-graphql.mjs part1/schema.graphql"
+    "test:api": "pnpm --filter api test",
+    "api:dev": "pnpm --filter api dev",
+    "typecheck": "tsc && pnpm --filter api typecheck",
+    "schema:check": "node scripts/check-graphql.mjs part1/schema.graphql && node scripts/check-graphql.mjs api/schema.graphql"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

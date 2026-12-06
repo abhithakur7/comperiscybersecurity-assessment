@@ -1,0 +1,32 @@
+/**
+ * Builds the GraphQL Yoga app. server.ts serves it over HTTP; the tests call it directly
+ * with yoga.fetch(), so they need no open port.
+ */
+import { readFileSync } from 'node:fs';
+import type { Logger } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { createSchema, createYoga } from 'graphql-yoga';
+import type pg from 'pg';
+import { createContext, type Context } from './context.ts';
+import { resolvers } from './resolvers.ts';
+
+export type Db = NodePgDatabase;
+
+/** `logger` lets the tests count queries. */
+export function createDb(pool: pg.Pool, logger?: Logger): Db {
+  // Same casing as drizzle.config.ts: camelCase keys in db/schema.ts are snake_case columns.
+  return drizzle(pool, { casing: 'snake_case', logger });
+}
+
+const typeDefs = readFileSync(new URL('../schema.graphql', import.meta.url), 'utf8');
+
+export function createApp(db: Db) {
+  return createYoga({
+    schema: createSchema<Context>({ typeDefs, resolvers }),
+    context: ({ request }) => createContext(db, request),
+    // Errors the resolvers didn't raise on purpose (SQL errors and the like) reach the
+    // client as "Unexpected error.", never with their message.
+    maskedErrors: true,
+    logging: process.env.NODE_ENV === 'test' ? false : 'info',
+  });
+}

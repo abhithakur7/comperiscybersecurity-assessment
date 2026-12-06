@@ -30,4 +30,4 @@ Where I disagree is N1, which I think is overrated. The critique ranks it High, 
 
 **P3, "my overdue tasks".** I would fix this later. The fix brings back `closed_at`, the stored copy that v1 replaced with a join on the status. In the critique's test a typical user's query took 0.9 ms. A heavy user with 13,426 finished tasks took 26 ms, because the query read 13,017 index entries to return 50 rows. That is still fine at our size. I'll revisit it as we approach 100x.
 
-The S2 trigger and the P2 index shipped as migration 0001. The S2 role rule and the S1 check are Part 2 requirements, recorded in [`docs/migration-0001.md`](../migration-0001.md).
+The S2 trigger and the P2 index shipped as migration 0001. The Part 2 API builds the S1 check. The S2 role rule is documented only, in [`docs/migration-0001.md`](../migration-0001.md).
