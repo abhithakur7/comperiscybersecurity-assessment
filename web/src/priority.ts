@@ -12,15 +12,15 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
 };
 
 /**
- * One color per priority, shared by the cards, the filter chips and the chart. Priority is
- * ordered, so the colors are one blue ramp, light to dark: darker means more urgent. Checked
- * as an ordinal ramp against the page background (#f4f4f5): lightness rises step by step,
- * neighbors stay distinguishable, and the lightest step clears 2:1.
+ * One color per priority, as CSS variables defined in styles.css (exact Tailwind v4 values):
+ * zinc-300 None, zinc-400 Low, amber-500 Medium, orange-500 High, red-600 Urgent. Always
+ * shown with the priority's icon (PriorityIcon), so color is never the only cue. Used where
+ * a color is set from code, such as the chart's gradient stops; the icons get theirs in CSS.
  */
 export const PRIORITY_COLOR: Record<Priority, string> = {
-  NONE: '#6aabf1',
-  LOW: '#338ced',
-  MEDIUM: '#2370cd',
-  HIGH: '#1757ac',
-  URGENT: '#0e3d7e',
+  NONE: 'var(--priority-none)',
+  LOW: 'var(--priority-low)',
+  MEDIUM: 'var(--priority-medium)',
+  HIGH: 'var(--priority-high)',
+  URGENT: 'var(--priority-urgent)',
 };

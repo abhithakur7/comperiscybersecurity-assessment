@@ -25,8 +25,9 @@ Vite forwards `/graphql` to the API on port 4000, so the browser stays on one or
 | [`src/components/TaskBoard.tsx`](src/components/TaskBoard.tsx) | **The board component.** Holds the filter, runs the board query (columns + summary), and renders the filter bar, stats, chart and columns. |
 | [`src/components/BoardColumn.tsx`](src/components/BoardColumn.tsx) | One status column. It queries its own cards, 20 per page, with "Load more"; the header count comes from the summary. |
 | [`src/components/FilterBar.tsx`](src/components/FilterBar.tsx) | Filters: priority chips, an assignee picker (including Unassigned), overdue only, and Clear. |
-| [`src/components/SummaryStats.tsx`](src/components/SummaryStats.tsx), [`PriorityChart.tsx`](src/components/PriorityChart.tsx) | Total and overdue counts; a bar chart of tasks by priority. |
-| [`src/components/TaskCard.tsx`](src/components/TaskCard.tsx) | A card: title, priority, due date, overdue badge, labels and assignee. |
+| [`src/components/SummaryStats.tsx`](src/components/SummaryStats.tsx), [`PriorityChart.tsx`](src/components/PriorityChart.tsx) | The summary strip: total and overdue counts, and the priority split as one gradient bar (each color stop at its priority's share) with a legend. |
+| [`src/components/PriorityIcon.tsx`](src/components/PriorityIcon.tsx) | Each priority's icon (Phosphor), colored from CSS variables, shared by the chips, the chart legend and the cards. |
+| [`src/components/TaskCard.tsx`](src/components/TaskCard.tsx) | A compact card: priority icon and title, then due date, overdue, labels and the assignee's initials. |
 | [`src/components/states.tsx`](src/components/states.tsx) | Loading skeletons, the error state (with Retry) and the empty state. Also maps errors to messages. |
 | [`src/App.tsx`](src/App.tsx) | The shell: dev user switcher, project picker, and one Apollo client per user. |
 | [`src/apollo.ts`](src/apollo.ts) | The Apollo client: the `x-user-id` header, plus cache rules that merge cursor pages per column. |

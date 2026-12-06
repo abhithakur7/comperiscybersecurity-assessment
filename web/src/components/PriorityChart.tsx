@@ -1,69 +1,101 @@
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { PriorityCount } from '../graphql/types';
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { Priority, PriorityCount } from '../graphql/types';
 import { PRIORITIES, PRIORITY_COLOR, PRIORITY_LABEL } from '../priority';
+import { PriorityIcon } from './PriorityIcon';
 
-// SVG attributes can't read CSS variables, so the chart's colors and fonts mirror the
-// tokens in styles.css. Text uses the text colors, never the bar colors.
-const INK = '#18181b';
-const INK_MUTED = '#63636b';
-const HAIRLINE = '#e4e4e7';
-const HAIRLINE_STRONG = '#d4d4d8';
-const SANS = "'Geist Variable', system-ui, sans-serif";
-const MONO = "'Geist Mono Variable', ui-monospace, monospace";
+const GRADIENT_ID = 'priority-share-gradient';
+
+interface Row {
+  priority: Priority;
+  label: string;
+  count: number;
+}
+
+const percent = (count: number, total: number) => (total > 0 ? Math.round((count / total) * 100) : 0);
+
+/** The hover tooltip: every priority's count and share, in the page's font (styles.css). */
+function ShareTooltip({ active, rows, total }: { active: boolean; rows: Row[]; total: number }) {
+  if (!active) return null;
+  return (
+    <div className="chart-tooltip">
+      {rows.map((row) => (
+        <div key={row.priority} className="chart-tooltip-row">
+          <PriorityIcon priority={row.priority} size={12} />
+          <span>{row.label}</span>
+          <span className="chart-tooltip-value">
+            {row.count} ({percent(row.count, total)}%)
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /**
- * Distribution by priority: a bar per priority, None to Urgent, with its count on top.
- * The API returns every priority, including those with 0 tasks, so the bars never shift.
+ * Distribution by priority, for the summary strip: one horizontal bar filled with a smooth
+ * gradient through the priority colors, None to Urgent, plus a legend with the counts.
+ *
+ * The gradient still encodes the data: each priority's color stop sits at the middle of that
+ * priority's share of the bar (a priority with 34 of 157 tasks spans the first 21.7%, so its
+ * stop is at 10.8%), and priorities with no tasks get no stop. The colors blend between
+ * neighbors, so the legend carries the exact counts.
  */
 export function PriorityChart({ byPriority }: { byPriority: PriorityCount[] }) {
-  const data = PRIORITIES.map((priority) => ({
+  const rows: Row[] = PRIORITIES.map((priority) => ({
     priority,
     label: PRIORITY_LABEL[priority],
     count: byPriority.find((row) => row.priority === priority)?.count ?? 0,
   }));
-  const total = data.reduce((sum, row) => sum + row.count, 0);
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+
+  let start = 0;
+  const stops = rows.flatMap((row) => {
+    if (row.count === 0) return [];
+    const share = row.count / total;
+    const offset = start + share / 2;
+    start += share;
+    return [{ priority: row.priority, offset }];
+  });
 
   return (
     <figure className="panel chart">
-      <figcaption className="stat-label">Tasks by priority</figcaption>
+      <div className="chart-head">
+        <figcaption className="stat-label">Tasks by priority</figcaption>
+        <ul className="legend">
+          {rows.map((row) => (
+            <li key={row.priority}>
+              <PriorityIcon priority={row.priority} size={12} />
+              <span>{row.label}</span>
+              <span className="legend-count">{row.count}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
       {total === 0 ? (
         <p className="chart-empty">No tasks to chart.</p>
       ) : (
-        <ResponsiveContainer width="100%" height={170}>
-          <BarChart data={data} margin={{ top: 20, right: 4, bottom: 0, left: -24 }}>
-            <CartesianGrid vertical={false} stroke={HAIRLINE} />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={{ stroke: HAIRLINE_STRONG }}
-              tick={{ fill: INK_MUTED, fontSize: 12, fontFamily: SANS }}
-              tickMargin={6}
-            />
-            <YAxis
-              allowDecimals={false}
-              tickLine={false}
-              axisLine={false}
-              tick={{ fill: INK_MUTED, fontSize: 11, fontFamily: MONO }}
-            />
+        <ResponsiveContainer width="100%" height={10}>
+          <BarChart
+            data={[{ name: 'Tasks', total }]}
+            layout="vertical"
+            margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+            barCategoryGap={0}
+          >
+            <defs>
+              <linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="1" y2="0">
+                {stops.map((stop) => (
+                  <stop key={stop.priority} offset={stop.offset} style={{ stopColor: PRIORITY_COLOR[stop.priority] }} />
+                ))}
+              </linearGradient>
+            </defs>
+            <XAxis type="number" domain={[0, total]} hide />
+            <YAxis type="category" dataKey="name" hide />
             <Tooltip
-              cursor={{ fill: 'rgb(24 24 27 / 0.04)' }}
-              contentStyle={{
-                background: '#fcfcfc',
-                border: `1px solid ${HAIRLINE}`,
-                borderRadius: 8,
-                boxShadow: '0 4px 12px rgb(24 24 27 / 0.08)',
-                fontFamily: SANS,
-                fontSize: 12,
-              }}
-              labelStyle={{ color: INK, fontWeight: 600 }}
-              itemStyle={{ color: INK_MUTED, fontFamily: MONO }}
+              cursor={false}
+              isAnimationActive={false}
+              content={(props) => <ShareTooltip active={props.active} rows={rows} total={total} />}
             />
-            <Bar dataKey="count" name="Tasks" radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false}>
-              {data.map((row) => (
-                <Cell key={row.priority} fill={PRIORITY_COLOR[row.priority]} />
-              ))}
-              <LabelList dataKey="count" position="top" fill={INK} fontSize={12} fontFamily={MONO} />
-            </Bar>
+            <Bar dataKey="total" fill={`url(#${GRADIENT_ID})`} radius={5} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       )}

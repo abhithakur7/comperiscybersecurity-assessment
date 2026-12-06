@@ -1,214 +1,346 @@
 /*
- * The board's styles. Monochrome zinc with one blue accent, Geist for text and Geist Mono
- * for counts. Light theme only.
+ * The board's styles. The board is the page: a top bar, a full-width summary strip, the
+ * filters, then lanes that share the width, fill the rest of the window, and scroll on
+ * their own.
  *
- * Rules the whole file follows:
- * - Color: one accent (blue) for interaction: pressed chips, focus rings, links. Red means
- *   "overdue" and nothing else, and always sits next to the word. Priority uses a one-hue
- *   blue ramp (priority.ts), validated as an ordinal ramp against --page. Status and label
- *   colors come from the data and appear only as small swatches.
- * - Shape: 8px radius on every surface and control. Data marks are rounded less: swatches
- *   2px, chart bar tops 4px (PriorityChart).
- * - Elevation: only task cards are raised. Everything else sits on the page.
- * Text colors were checked against WCAG AA (4.5:1) on --page and --surface.
+ * Colors are CSS variables with the exact Tailwind v4 values (tailwindcss 4.3.3 theme.css).
+ * - Neutrals for everything: page, lanes, white cards with a zinc-200 hairline, zinc-900
+ *   titles, zinc-500 secondary text (zinc-600 for the lane counts, which sit on the grey
+ *   lane, where zinc-500 is only 4.3:1).
+ * - One accent, indigo-600 with its indigo-50 tint, used only for focus rings, selected
+ *   filter chips and the active project.
+ * - Color that means something: the priority scale (always with its icon), red-600 for
+ *   overdue, green-500 for completed statuses. Every other status dot is muted.
+ * Shape: 8px radius on every surface and control; dots and avatars are round.
  */
 
 :root {
-  --page: #f4f4f5;
-  --surface: #fcfcfc;
-  --hairline: #e4e4e7;
-  --hairline-strong: #d4d4d8;
-  --ink: #18181b;          /* 16.1:1 on --page */
-  --ink-soft: #52525b;     /* 7.0:1 */
-  --ink-muted: #63636b;    /* 5.4:1 */
-  --ink-disabled: #a1a1aa; /* disabled controls only */
-  --accent: #2370cd;       /* fills and focus rings; --surface text on it is 4.8:1 */
-  --accent-text: #1757ac;  /* accent-colored text: 6.4:1 on --page */
-  --accent-tint: #e8f0fb;
-  --danger: #b42318;       /* overdue only: 6.0:1 on --page */
-  --danger-tint: #fdecea;
-  --radius: 8px;
-  --mark-radius: 2px;
-  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.05), 0 1px 1px rgb(24 24 27 / 0.03);
-  --shimmer: linear-gradient(90deg, #ececee 0%, #f7f7f8 50%, #ececee 100%);
-  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Tailwind v4 palette, exact values */
+  --zinc-200: oklch(92% 0.004 286.32);
+  --zinc-300: oklch(87.1% 0.006 286.286);
+  --zinc-400: oklch(70.5% 0.015 286.067);
+  --zinc-500: oklch(55.2% 0.016 285.938);
+  --zinc-600: oklch(44.2% 0.017 285.786);
+  --zinc-900: oklch(21% 0.006 285.885);
+  --indigo-50: oklch(96.2% 0.018 272.314);
+  --indigo-600: oklch(51.1% 0.262 276.966);
+  --amber-500: oklch(76.9% 0.188 70.08);
+  --amber-600: oklch(66.6% 0.179 58.318);
+  --orange-500: oklch(70.5% 0.213 47.604);
+  --orange-600: oklch(64.6% 0.222 41.116);
+  --red-600: oklch(57.7% 0.245 27.325);
+  --green-500: oklch(72.3% 0.219 149.579);
 
-  font-family: var(--font-sans);
+  /* What the board uses */
+  --page: #fafafb;
+  --lane: #f2f2f5;
+  --card: #ffffff;
+  --border: var(--zinc-200);
+  --text: var(--zinc-900);
+  --text-secondary: var(--zinc-500);
+  --accent: var(--indigo-600);
+  --accent-tint: var(--indigo-50);
+  --overdue: var(--red-600);
+  --status-muted: var(--zinc-300);
+  --status-done: var(--green-500);
+  --priority-none: var(--zinc-300);
+  --priority-low: var(--zinc-400);
+  --priority-medium: var(--amber-500);
+  --priority-high: var(--orange-500);
+  --priority-urgent: var(--red-600);
+  /* Standalone priority icons: the lightest step of each hue that clears 3:1 on white.
+     None stays light on purpose: it means "no priority". */
+  --priority-icon-none: var(--zinc-300);    /* 1.5:1 */
+  --priority-icon-low: var(--zinc-500);     /* 4.8:1 */
+  --priority-icon-medium: var(--amber-600); /* 3.2:1 */
+  --priority-icon-high: var(--orange-600);  /* 3.6:1 */
+  --priority-icon-urgent: var(--red-600);   /* 4.8:1 */
+
+  --radius: 8px;
+  --lane-min: 224px;
+  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04);
+  --font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  font-family: var(--font);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--text);
   background: var(--page);
   -webkit-font-smoothing: antialiased;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3, p, figure, ul { margin: 0; }
 button, select, input { font: inherit; color: inherit; }
-
+button { cursor: pointer; }
+button:not(:disabled):active { transform: translateY(1px); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+/* Keep those hidden spans inside their own box, so lane overflow never stretches the page. */
+.card, .skeletons, .board-skeleton { position: relative; }
 
-/* --- Shared controls ------------------------------------------------------------- */
+/* --- Full-height frame: only the lanes scroll ---------------------------------------- */
 
-.field { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-muted); font-size: 13px; }
-.field select {
-  height: 32px; padding: 0 8px;
-  border: 1px solid var(--hairline-strong); border-radius: var(--radius);
-  background: var(--surface); color: var(--ink); font-size: 13px;
-}
-.field select:disabled { color: var(--ink-disabled); }
-.field--inline { color: var(--ink-soft); cursor: pointer; }
-.field--inline input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.app { height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 12px; }
+.board, .board-skeleton { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+/* The summary strip comes first on screen, above the filters. */
+.board > .stats-row { order: -1; }
 
-button { cursor: pointer; }
-button:not(:disabled):active { transform: translateY(1px); }
-
-/* A small square of color carrying real meaning: priority, status, label. */
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--mark-radius); flex: none; }
-
-/* --- Shell ------------------------------------------------------------------------- */
+/* --- Top bar and selects ------------------------------------------------------------- */
 
 .topbar {
-  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
-  min-height: 56px; padding: 10px 24px;
-  background: var(--surface); border-bottom: 1px solid var(--hairline);
+  flex: none; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  min-height: 52px; padding: 8px 16px;
+  background: var(--card); border-bottom: 1px solid var(--border);
 }
-.topbar h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin-right: auto; }
-.dev-user select { border-style: dashed; color: var(--ink-soft); }
-main { padding: 20px 24px 40px; }
+.topbar h1 { font-size: 14px; font-weight: 600; margin-right: auto; }
 
-/* --- Filters ----------------------------------------------------------------------- */
-
-.filter-bar {
-  display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap;
-  padding-bottom: 16px; border-bottom: 1px solid var(--hairline);
+.field { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+.select { position: relative; display: inline-flex; align-items: center; }
+.select select {
+  appearance: none; -webkit-appearance: none;
+  height: 30px; padding: 0 32px 0 10px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); color: var(--text); font-size: 13px; cursor: pointer;
 }
+.select select:hover { border-color: var(--zinc-300); }
+.select select:disabled { color: var(--zinc-400); cursor: default; }
+.select-chevron { position: absolute; right: 11px; pointer-events: none; color: var(--text-secondary); }
+/* The active project wears the accent. The dev user select is a plain control. */
+.topbar .field:not(.dev-user) .select select {
+  background: var(--accent-tint); border-color: var(--accent-tint); color: var(--accent); font-weight: 500;
+}
+.topbar .field:not(.dev-user) .select-chevron { color: var(--accent); }
+
+/* --- Summary strip: one full-width white row ------------------------------------------- */
+
+.stats-row {
+  flex: none; display: flex; align-items: stretch;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 10px 0; transition: opacity 150ms;
+  /* Above the lanes, whose fade mask makes them a stacking context, so the chart's
+     tooltip can hang over them. */
+  position: relative; z-index: 1;
+}
+.stats-row.is-stale { opacity: 0.5; }
+.stats-row .panel { padding: 0 20px; display: flex; flex-direction: column; justify-content: center; }
+.stats-row .panel + .panel { border-left: 1px solid var(--border); }
+.stats-row .stat {
+  flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-content: center; align-items: baseline;
+  column-gap: 8px; min-width: 120px;
+}
+.stat-label { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; }
+.stat .stat-label { flex-basis: 100%; }
+.stat-value { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.stat-note { color: var(--text-secondary); font-size: 12px; }
+/* Overdue gets one quiet signal: a small red dot before its label. */
+.stat--alert .stat-label::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--overdue);
+}
+
+.chart { flex: 1; min-width: 0; gap: 8px; }
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.legend { list-style: none; padding: 0; display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.legend li { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); }
+.legend-count { color: var(--text); font-weight: 500; }
+.chart-empty { color: var(--text-secondary); font-size: 12px; }
+.chart .recharts-wrapper { cursor: default; }
+.chart-tooltip {
+  display: grid; gap: 4px; padding: 8px 10px; min-width: 150px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgb(24 24 27 / 0.08); font-family: var(--font); font-size: 12px;
+}
+.chart-tooltip-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; color: var(--text-secondary); }
+.chart-tooltip-value { color: var(--text); font-weight: 500; }
+
+/* --- Priority icons ------------------------------------------------------------------------
+   Standalone icons (cards, legend, tooltip) use the darker --priority-icon-* steps, so each
+   clears 3:1 on white. Chips keep the 500s, as does the bar's gradient (priority.ts): a chip
+   names its priority in words, so its icon doesn't have to carry the meaning alone. */
+
+.priority-icon { flex: none; }
+.priority-icon[data-priority='NONE'] { color: var(--priority-icon-none); }
+.priority-icon[data-priority='LOW'] { color: var(--priority-icon-low); }
+.priority-icon[data-priority='MEDIUM'] { color: var(--priority-icon-medium); }
+.priority-icon[data-priority='HIGH'] { color: var(--priority-icon-high); }
+.priority-icon[data-priority='URGENT'] { color: var(--priority-icon-urgent); }
+.chip .priority-icon[data-priority='NONE'] { color: var(--priority-none); }
+.chip .priority-icon[data-priority='LOW'] { color: var(--priority-low); }
+.chip .priority-icon[data-priority='MEDIUM'] { color: var(--priority-medium); }
+.chip .priority-icon[data-priority='HIGH'] { color: var(--priority-high); }
+.chip .priority-icon[data-priority='URGENT'] { color: var(--priority-urgent); }
+
+/* --- Filters ------------------------------------------------------------------------- */
+
+.filter-bar { flex: none; display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; }
 .chips { display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
-.chips legend { float: left; margin-right: 4px; padding: 0; color: var(--ink-muted); font-size: 13px; }
+.chips legend { float: left; margin-right: 4px; padding: 0; color: var(--text-secondary); font-size: 13px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 10px;
-  border: 1px solid var(--hairline-strong); border-radius: var(--radius);
-  background: var(--surface); color: var(--ink-soft); font-size: 13px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); color: var(--text); font-size: 13px;
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
-.chip:hover { border-color: var(--ink-muted); color: var(--ink); }
-.chip[aria-pressed='true'] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent-text); }
+.chip:hover { border-color: var(--zinc-300); }
+.chip[aria-pressed='true'] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
+.field--inline { color: var(--text); cursor: pointer; }
+.field--inline input { accent-color: var(--text); width: 15px; height: 15px; margin: 0; }
 .link-button {
   margin-left: auto; padding: 4px 2px; border: 0; background: none;
-  color: var(--accent-text); font-size: 13px; font-weight: 500;
+  color: var(--text); font-size: 13px; font-weight: 500;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--zinc-300);
 }
-.link-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-.link-button:disabled { color: var(--ink-disabled); cursor: default; }
+.link-button:hover:not(:disabled) { text-decoration-color: var(--text); }
+.link-button:disabled { color: var(--zinc-400); text-decoration: none; cursor: default; }
 
-/* --- Stats and chart: no boxes, numbers on the page, split by hairlines ------------ */
-
-.stats-row {
-  display: grid; grid-template-columns: auto auto minmax(320px, 1fr);
-  margin: 24px 0 28px; transition: opacity 150ms;
-}
-.stats-row.is-stale { opacity: 0.5; }
-.stats-row .panel { background: none; border: 0; border-radius: 0; padding: 2px 32px; }
-.stats-row .panel:first-child { padding-left: 0; }
-.stats-row .panel + .panel { border-left: 1px solid var(--hairline); }
-.stat { display: flex; flex-direction: column; gap: 6px; min-width: 120px; }
-.stat-label { color: var(--ink-muted); font-size: 13px; font-weight: 500; }
-.stat-value {
-  font-family: var(--font-mono); font-size: 40px; font-weight: 500;
-  line-height: 1; letter-spacing: -0.03em;
-}
-.stat-note { color: var(--ink-muted); font-size: 12px; }
-.stat--alert .stat-value { color: var(--danger); }
-.chart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.chart-empty { color: var(--ink-muted); padding: 28px 0; }
-
-/* --- Columns and cards --------------------------------------------------------------- */
+/* --- Lanes: share the width, never below --lane-min ------------------------------------- */
 
 .columns {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(236px, 1fr);
-  gap: 16px; overflow-x: auto; padding-bottom: 12px; align-items: start;
+  flex: 1; min-height: 0; display: flex; gap: 8px; align-items: stretch;
+  overflow-x: auto; overflow-y: hidden; padding-bottom: 8px;
 }
-.column { min-width: 0; }
-.column-header {
-  display: flex; align-items: center; gap: 8px;
-  min-height: 32px; padding: 0 2px 10px; margin-bottom: 12px;
-  border-bottom: 1px solid var(--hairline);
+/* When the lanes overflow, a thin scrollbar that stays visible (no overlay hiding). It is
+   the native scrollbar, so the wheel and trackpad behave as usual: nothing is intercepted. */
+.columns::-webkit-scrollbar { height: 6px; }
+.columns::-webkit-scrollbar-track { background: transparent; }
+.columns::-webkit-scrollbar-thumb { background: var(--zinc-300); border-radius: 999px; }
+.columns::-webkit-scrollbar-thumb:hover { background: var(--zinc-400); }
+@supports not selector(::-webkit-scrollbar) {
+  .columns { scrollbar-width: thin; scrollbar-color: var(--zinc-300) transparent; }
 }
-.column-header h2 { font-size: 13px; font-weight: 600; }
-.count { margin-left: auto; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
-.column-body { display: flex; flex-direction: column; gap: 8px; }
-.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.column-empty { color: var(--ink-muted); font-size: 13px; text-align: center; padding: 20px 0; }
+/* And a fade on the right edge while there is more to scroll to. A scroll-driven animation
+   sets the fade's width: 56px until the last few pixels, then 0. With no overflow the scroll
+   timeline is inactive, the animation does nothing, and the fade stays at 0. The first mask
+   layer keeps the scrollbar strip at the bottom unfaded. */
+@property --lane-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .columns {
+    mask-image: linear-gradient(#000, #000), linear-gradient(to right, #000 calc(100% - var(--lane-fade)), transparent);
+    mask-size: 100% 12px, 100% 100%;
+    mask-position: bottom, top;
+    mask-repeat: no-repeat;
+    animation: lane-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@keyframes lane-fade {
+  from, 97% { --lane-fade: 56px; }
+  to { --lane-fade: 0px; }
+}
+
+.column {
+  flex: 1 1 0; min-width: var(--lane-min); min-height: 0; display: flex; flex-direction: column;
+  background: var(--lane); border-radius: var(--radius);
+}
+.column-header { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; }
+.column-header h2 { font-size: 12.5px; font-weight: 600; }
+.count { margin-left: auto; font-size: 12px; color: var(--zinc-600); }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--status-muted); }
+.dot[data-category='COMPLETED'] { background: var(--status-done); }
+.column-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+  display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px;
+}
+/* Lane scrollbars: thin and quiet, with a light thumb on a transparent track that only shows
+   while the pointer is over the lane.
+   - The thumb color is a variable that :hover sets on the lane itself. Chrome doesn't repaint
+     a `.lane:hover::-webkit-scrollbar-thumb` rule when the hover ends (a stale thumb stays),
+     but it does repaint when the lane's own style changes.
+   - Chrome and Safari draw it from the ::-webkit-scrollbar rules. Chrome uses those only
+     while scrollbar-width/scrollbar-color are unset, so the standard properties live in the
+     Firefox-only block. There the scrollbar takes 6px, so every lane reserves that gutter,
+     scrolling or not, and all lanes' cards stay the same width. */
+.column-body { --lane-thumb: transparent; }
+.column-body:hover { --lane-thumb: var(--zinc-300); }
+.column-body::-webkit-scrollbar { width: 6px; }
+.column-body::-webkit-scrollbar-track { background: transparent; }
+.column-body::-webkit-scrollbar-thumb { background: var(--lane-thumb); border-radius: 999px; }
+.column-body::-webkit-scrollbar-thumb:hover { background: var(--zinc-400); }
+@supports selector(::-webkit-scrollbar) {
+  .column-body { scrollbar-gutter: stable; padding-right: 2px; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .column-body { scrollbar-width: thin; scrollbar-color: var(--lane-thumb) transparent; }
+}
+.cards { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cards > li { min-width: 0; }
+.column-empty { color: var(--text-secondary); font-size: 12px; text-align: center; padding: 16px 0; }
 .load-more {
-  height: 32px; border: 1px dashed var(--hairline-strong); border-radius: var(--radius);
-  background: transparent; color: var(--ink-soft); font-size: 13px;
-  transition: background-color 120ms, border-color 120ms;
+  flex: none; height: 30px; border: 1px dashed var(--zinc-300); border-radius: var(--radius);
+  background: transparent; color: var(--text-secondary); font-size: 12px;
+  transition: background-color 120ms;
 }
-.load-more:hover:not(:disabled) { background: var(--surface); border-style: solid; }
-.load-more:disabled { color: var(--ink-muted); cursor: progress; }
+.load-more:hover:not(:disabled) { background: var(--card); border-style: solid; }
+.load-more:disabled { cursor: progress; }
+
+/* --- Cards: two rows ---------------------------------------------------------------------- */
 
 .card {
-  display: flex; flex-direction: column; gap: 8px; padding: 12px;
-  background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius);
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow-card); transition: border-color 120ms;
 }
-.card:hover { border-color: var(--hairline-strong); }
-/* Overdue: a red rule on the left edge, always with the "Overdue" label in the card. */
-.card--overdue { box-shadow: inset 2px 0 0 var(--danger), var(--shadow-card); }
-.card-title { font-size: 13.5px; font-weight: 500; line-height: 1.4; }
-.card-meta { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; font-size: 12px; color: var(--ink-muted); }
-.priority { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); }
-.badge { padding: 1px 6px; border-radius: var(--radius); font-size: 11px; font-weight: 600; }
-.badge--overdue { background: var(--danger-tint); color: var(--danger); }
-.labels { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
-.label {
-  display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px;
-  border: 1px solid var(--hairline); border-radius: var(--radius);
-  font-size: 11.5px; color: var(--ink-soft);
+.card:hover { border-color: var(--zinc-300); }
+.card-head { display: flex; align-items: flex-start; gap: 7px; }
+.card-head .priority-icon { margin-top: 2px; }
+.card-title {
+  font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
-/* The label's own color, set by TaskCard as --swatch, shows only as this small square. */
-.label::before {
-  content: ''; width: 6px; height: 6px; border-radius: var(--mark-radius); background: var(--swatch);
+/* Indented to line up with the title, past the priority icon. */
+.card-meta {
+  display: flex; align-items: center; gap: 8px; min-height: 20px; padding-left: 21px;
+  font-size: 11.5px; color: var(--text-secondary);
 }
-.assignee { font-size: 12px; color: var(--ink-soft); }
-.assignee--none { color: var(--ink-muted); }
+.due { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.overdue { color: var(--overdue); font-weight: 600; white-space: nowrap; }
+.labels { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar {
+  flex: none; margin-left: auto; width: 20px; height: 20px; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  background: var(--lane); color: var(--text); font-size: 9.5px; font-weight: 600; letter-spacing: 0.02em;
+}
+.avatar--none { background: transparent; border: 1px dashed var(--zinc-400); }
 
-/* --- Loading, error and empty states --------------------------------------------- */
+/* --- Loading, error and empty states ----------------------------------------------------- */
 
 .state {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 56px 16px; text-align: center;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 48px 16px; text-align: center;
 }
 .state strong { font-size: 15px; font-weight: 600; }
-.state p { color: var(--ink-muted); max-width: 52ch; }
+.state p { color: var(--text-secondary); max-width: 52ch; }
 .state button {
-  height: 32px; padding: 0 14px; margin-top: 4px;
-  border: 1px solid var(--hairline-strong); border-radius: var(--radius);
-  background: var(--surface); font-size: 13px; font-weight: 500;
+  height: 30px; padding: 0 14px; margin-top: 4px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); font-size: 13px; font-weight: 500;
 }
-.state button:hover { border-color: var(--ink-muted); }
-.state--error strong { color: var(--danger); }
-.state--compact { padding: 16px 8px; gap: 6px; font-size: 12px; }
+.state button:hover { border-color: var(--zinc-300); }
+.state--error strong { color: var(--overdue); }
+.state--compact { flex: none; padding: 16px 8px; gap: 6px; font-size: 12px; }
 .state--compact strong { font-size: 13px; }
 
-.skeletons { display: flex; flex-direction: column; gap: 8px; }
+.skeletons { display: flex; flex-direction: column; gap: 6px; }
 .card--skeleton, .skeleton-block, .skeleton-line {
-  background: var(--shimmer); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite;
+  background: linear-gradient(90deg, var(--lane) 0%, #fafafb 50%, var(--lane) 100%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite;
 }
-.card--skeleton { height: 84px; border-color: transparent; box-shadow: none; }
-.skeleton-line { height: 20px; width: 55%; border-radius: var(--radius); }
-.board-skeleton .stats-row { grid-template-columns: 140px 140px 1fr; gap: 32px; margin-top: 24px; }
+.card--skeleton { height: 58px; border-color: transparent; box-shadow: none; }
+.skeleton-line { height: 14px; width: 55%; border-radius: var(--radius); }
+.board-skeleton .stats-row { gap: 20px; padding: 10px 20px; }
 .board-skeleton .stats-row .skeleton-block {
-  height: 88px; padding: 0; border: 0; border-radius: var(--radius);
-  background: var(--shimmer); background-size: 200% 100%;
+  width: 120px; height: 40px; padding: 0; border: 0; border-radius: var(--radius);
 }
+.board-skeleton .stats-row .skeleton-block--wide { flex: 1; width: auto; }
+.board-skeleton .column-header { padding: 12px; }
 
 @keyframes shimmer {
   from { background-position: 100% 0; }
@@ -221,13 +353,11 @@ main { padding: 20px 24px 40px; }
   button:not(:disabled):active { transform: none; }
 }
 
-/* --- Narrow screens: stats stack, columns keep scrolling sideways ------------------ */
+/* --- Narrow screens: the strip wraps; lanes keep their minimum and scroll sideways -------- */
 
 @media (max-width: 900px) {
-  .topbar, main { padding-left: 16px; padding-right: 16px; }
-  .stats-row { grid-template-columns: auto 1fr; row-gap: 20px; }
-  .stats-row .panel + .chart { grid-column: 1 / -1; padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
-  .board-skeleton .stats-row { grid-template-columns: 1fr 1fr; }
-  .board-skeleton .stats-row .skeleton-block--wide { grid-column: 1 / -1; }
+  .topbar, main { padding-left: 12px; padding-right: 12px; }
+  .stats-row { flex-wrap: wrap; row-gap: 12px; }
+  .stats-row .panel + .chart { flex-basis: 100%; border-left: 0; border-top: 1px solid var(--border); padding-top: 12px; }
   .link-button { margin-left: 0; }
 }

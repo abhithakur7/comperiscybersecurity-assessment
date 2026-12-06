@@ -1,7 +1,9 @@
+import { CaretDown } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 import { isFiltered, NO_FILTER, type BoardFilter } from '../boardFilter';
 import type { AssigneeCount, Priority } from '../graphql/types';
-import { PRIORITIES, PRIORITY_COLOR, PRIORITY_LABEL } from '../priority';
+import { PRIORITIES, PRIORITY_LABEL } from '../priority';
+import { PriorityIcon } from './PriorityIcon';
 
 // <select> values must be strings, so "anyone" and "unassigned" get reserved values that
 // can't collide with a user id (a UUID).
@@ -55,7 +57,7 @@ export function FilterBar({ value, onChange, assignees }: {
             aria-pressed={value.priorities.includes(priority)}
             onClick={() => togglePriority(priority)}
           >
-            <span className="dot" style={{ background: PRIORITY_COLOR[priority] }} aria-hidden="true" />
+            <PriorityIcon priority={priority} />
             {PRIORITY_LABEL[priority]}
           </button>
         ))}
@@ -63,15 +65,18 @@ export function FilterBar({ value, onChange, assignees }: {
 
       <label className="field">
         Assignee
-        <select value={assigneeValue} onChange={(e) => setAssignee(e.target.value)}>
-          <option value={ANYONE}>Anyone</option>
-          {hasUnassigned && <option value={UNASSIGNED}>Unassigned</option>}
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-        </select>
+        <span className="select">
+          <select value={assigneeValue} onChange={(e) => setAssignee(e.target.value)}>
+            <option value={ANYONE}>Anyone</option>
+            {hasUnassigned && <option value={UNASSIGNED}>Unassigned</option>}
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+          <CaretDown className="select-chevron" size={12} weight="bold" aria-hidden />
+        </span>
       </label>
 
       <label className="field field--inline">

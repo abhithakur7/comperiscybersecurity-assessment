@@ -43,7 +43,8 @@ export function BoardColumn({ projectId, status, filter, count }: {
   return (
     <section className="column" aria-labelledby={headingId}>
       <header className="column-header">
-        <span className="dot" style={{ background: status.color }} aria-hidden="true" />
+        {/* Muted for every status except completed ones; the color is set in CSS by category. */}
+        <span className="dot" data-category={status.category} aria-hidden="true" />
         <h2 id={headingId}>{status.name}</h2>
         <span className="count" aria-label={`${count} tasks`}>{count}</span>
       </header>

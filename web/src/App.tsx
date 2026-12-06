@@ -1,4 +1,5 @@
 import { ApolloProvider, useQuery } from '@apollo/client/react';
+import { CaretDown } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { createClient } from './apollo';
 import { TaskBoard } from './components/TaskBoard';
@@ -52,27 +53,33 @@ function Workspace({ userId, onUserChange }: { userId: string; onUserChange: (id
         <h1>Task Board</h1>
         <label className="field">
           Project
-          <select value={projectId ?? ''} onChange={(e) => setPickedId(e.target.value)} disabled={!projectId}>
-            {organizations.map((org) => (
-              <optgroup key={org.id} label={org.name}>
-                {org.projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <span className="select">
+            <select value={projectId ?? ''} onChange={(e) => setPickedId(e.target.value)} disabled={!projectId}>
+              {organizations.map((org) => (
+                <optgroup key={org.id} label={org.name}>
+                  {org.projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <CaretDown className="select-chevron" size={12} weight="bold" aria-hidden />
+          </span>
         </label>
         <label className="field dev-user" title="Dev only: sets the x-user-id header the API's login stub reads">
           Dev user
-          <select value={userId} onChange={(e) => onUserChange(e.target.value)}>
-            {DEV_USERS.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name} ({user.note})
-              </option>
-            ))}
-          </select>
+          <span className="select">
+            <select value={userId} onChange={(e) => onUserChange(e.target.value)}>
+              {DEV_USERS.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.name} ({user.note})
+                </option>
+              ))}
+            </select>
+            <CaretDown className="select-chevron" size={12} weight="bold" aria-hidden />
+          </span>
         </label>
       </header>
       <main>{main}</main>
