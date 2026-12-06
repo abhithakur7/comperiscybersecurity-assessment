@@ -1,0 +1,49 @@
+SET
+=== G2 redo. user 1 is assigned one open overdue task in org 2; org 2 gets an invalid timezone ===
+                   note                   
+------------------------------------------
+ plain AT TIME ZONE with an unknown zone:
+(1 row)
+
+BEGIN
+ERROR:  time zone "Mars/Olympus_Mons" not recognized
+UPDATE 1
+UPDATE 1
+ERROR:  time zone "Mars/Olympus_Mons" not recognized
+ROLLBACK
+=== B4. last page of the Done column (cursor near the end of the column) ===
+                                                                              QUERY PLAN                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.012..270.613 rows=16.00 loops=1)
+   Buffers: shared hit=4227 read=23737 dirtied=14 written=1564
+   ->  Index Scan using tasks_pkey on tasks t (actual time=0.012..270.612 rows=16.00 loops=1)
+         Index Cond: (id > '01a2493e-861e-7157-ac27-f7f1c44d0822'::uuid)
+         Filter: ((deleted_at IS NULL) AND (project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7081-8a63-fff1eb262b88'::uuid))
+         Rows Removed by Filter: 999805
+         Index Searches: 1
+         Buffers: shared hit=4227 read=23737 dirtied=14 written=1564
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.088 ms
+ Execution Time: 270.623 ms
+(12 rows)
+
+--- B5. same page with the hypothetical (project_id, status_id, id) index (rolled back)
+BEGIN
+CREATE INDEX
+                                                                                                QUERY PLAN                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.037..0.041 rows=16.00 loops=1)
+   Buffers: shared hit=2 read=4
+   ->  Index Only Scan using tmp_board_idx on tasks t (actual time=0.037..0.039 rows=16.00 loops=1)
+         Index Cond: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7081-8a63-fff1eb262b88'::uuid) AND (id > '01a2493e-861e-7157-ac27-f7f1c44d0822'::uuid))
+         Heap Fetches: 16
+         Index Searches: 1
+         Buffers: shared hit=2 read=4
+ Planning:
+   Buffers: shared hit=4 read=1
+ Planning Time: 0.124 ms
+ Execution Time: 0.052 ms
+(11 rows)
+
+ROLLBACK

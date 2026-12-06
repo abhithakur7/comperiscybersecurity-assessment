@@ -1,0 +1,491 @@
+SET
+=== A. Overdue query (TECHNICAL.md section 2, verbatim) ===
+--- A1. user 1: ~20k assigned tasks in org 1, most completed with past due dates
+ closed_assigned | open_assigned 
+-----------------+---------------
+           13426 |          5333
+(1 row)
+
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=26.132..26.384 rows=50.00 loops=1)
+   Buffers: shared hit=91494 read=1
+   ->  Incremental Sort (actual time=26.131..26.381 rows=50.00 loops=1)
+         Sort Key: t.due_date, t.id
+         Presorted Key: t.due_date
+         Full-sort Groups: 2  Sort Methods: top-N heapsort, quicksort  Average Memory: 30kB  Peak Memory: 30kB
+         Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 26kB  Peak Memory: 26kB
+         Buffers: shared hit=91494 read=1
+         ->  Nested Loop (actual time=25.896..26.341 rows=123.00 loops=1)
+               Buffers: shared hit=91485 read=1
+               ->  Nested Loop (actual time=25.886..26.262 rows=123.00 loops=1)
+                     Buffers: shared hit=91116 read=1
+                     ->  Nested Loop (actual time=0.325..18.131 rows=13017.00 loops=1)
+                           Buffers: shared hit=52065 read=1
+                           ->  Index Scan using tasks_assignee_due_idx on tasks t (actual time=0.007..6.959 rows=13017.00 loops=1)
+                                 Index Cond: (assignee_id = '01a2493e-7fe5-7270-b8a7-b3df14a6475a'::uuid)
+                                 Index Searches: 1
+                                 Buffers: shared hit=13015
+                           ->  Index Scan using organization_settings_pkey on organization_settings os (actual time=0.001..0.001 rows=1.00 loops=13017)
+                                 Index Cond: (organization_id = t.organization_id)
+                                 Filter: (t.due_date < ((now() AT TIME ZONE timezone))::date)
+                                 Index Searches: 13017
+                                 Buffers: shared hit=39050 read=1
+                     ->  Index Scan using project_statuses_pkey on project_statuses s (actual time=0.001..0.001 rows=0.01 loops=13017)
+                           Index Cond: (id = t.status_id)
+                           Filter: (category <> ALL ('{completed,canceled}'::text[]))
+                           Rows Removed by Filter: 1
+                           Index Searches: 13017
+                           Buffers: shared hit=39051
+               ->  Index Scan using projects_pkey on projects p (actual time=0.000..0.000 rows=1.00 loops=123)
+                     Index Cond: (id = t.project_id)
+                     Index Searches: 123
+                     Buffers: shared hit=369
+ Planning:
+   Buffers: shared hit=168 read=9 written=4
+ Planning Time: 0.622 ms
+ Execution Time: 26.404 ms
+(37 rows)
+
+--- A2. user 51: ~200 assigned tasks (typical user)
+                                                             QUERY PLAN                                                              
+-------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.855..0.857 rows=12.00 loops=1)
+   Buffers: shared hit=604 read=52 written=23
+   ->  Sort (actual time=0.855..0.856 rows=12.00 loops=1)
+         Sort Key: t.due_date, t.id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=604 read=52 written=23
+         ->  Nested Loop (actual time=0.789..0.851 rows=12.00 loops=1)
+               Buffers: shared hit=604 read=52 written=23
+               ->  Nested Loop (actual time=0.776..0.810 rows=12.00 loops=1)
+                     Buffers: shared hit=583 read=48 written=21
+                     ->  Hash Join (actual time=0.453..0.684 rows=151.00 loops=1)
+                           Hash Cond: (t.organization_id = os.organization_id)
+                           Join Filter: (t.due_date < ((now() AT TIME ZONE os.timezone))::date)
+                           Rows Removed by Join Filter: 30
+                           Buffers: shared hit=131 read=47 written=20
+                           ->  Index Scan using tasks_assignee_due_idx on tasks t (actual time=0.027..0.200 rows=181.00 loops=1)
+                                 Index Cond: (assignee_id = '01a2493e-7fe5-7b39-8ab9-bfe288703487'::uuid)
+                                 Index Searches: 1
+                                 Buffers: shared hit=130 read=43 written=18
+                           ->  Hash (actual time=0.170..0.171 rows=500.00 loops=1)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 38kB
+                                 Buffers: shared hit=1 read=4 written=2
+                                 ->  Seq Scan on organization_settings os (actual time=0.015..0.131 rows=500.00 loops=1)
+                                       Buffers: shared hit=1 read=4 written=2
+                     ->  Index Scan using project_statuses_pkey on project_statuses s (actual time=0.001..0.001 rows=0.08 loops=151)
+                           Index Cond: (id = t.status_id)
+                           Filter: (category <> ALL ('{completed,canceled}'::text[]))
+                           Rows Removed by Filter: 1
+                           Index Searches: 151
+                           Buffers: shared hit=452 read=1 written=1
+               ->  Index Only Scan using projects_pkey on projects p (actual time=0.003..0.003 rows=1.00 loops=12)
+                     Index Cond: (id = t.project_id)
+                     Heap Fetches: 0
+                     Index Searches: 12
+                     Buffers: shared hit=21 read=4 written=2
+ Planning:
+   Buffers: shared hit=26
+ Planning Time: 0.319 ms
+ Execution Time: 0.874 ms
+(39 rows)
+
+=== B. One board column, one page (TECHNICAL.md section 2), Done column of the 200k-task project ===
+ done_column_live_tasks 
+------------------------
+                 127517
+(1 row)
+
+                                                                              QUERY PLAN                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.006..0.018 rows=50.00 loops=1)
+   Buffers: shared hit=5
+   ->  Index Scan using tasks_pkey on tasks t (actual time=0.006..0.016 rows=50.00 loops=1)
+         Index Cond: (id > '00000000-0000-0000-0000-000000000000'::uuid)
+         Filter: ((deleted_at IS NULL) AND (project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7081-8a63-fff1eb262b88'::uuid))
+         Rows Removed by Filter: 34
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=4 read=3 written=2
+ Planning Time: 0.052 ms
+ Execution Time: 0.023 ms
+(12 rows)
+
+--- B2. same query with a hypothetical (project_id, status_id, id) partial index (rolled back)
+BEGIN
+CREATE INDEX
+                                                                                                QUERY PLAN                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.036..0.060 rows=50.00 loops=1)
+   Buffers: shared hit=2 read=5
+   ->  Index Scan using tmp_board_idx on tasks t (actual time=0.035..0.056 rows=50.00 loops=1)
+         Index Cond: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7081-8a63-fff1eb262b88'::uuid) AND (id > '00000000-0000-0000-0000-000000000000'::uuid))
+         Index Searches: 1
+         Buffers: shared hit=2 read=5
+ Planning:
+   Buffers: shared hit=8 read=1
+ Planning Time: 0.143 ms
+ Execution Time: 0.078 ms
+(10 rows)
+
+ROLLBACK
+--- B3. order by DUE_DATE (a TaskOrderField) on the same column: no supporting index
+                                                                                    QUERY PLAN                                                                                     
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=15.146..15.149 rows=50.00 loops=1)
+   Buffers: shared hit=4162 read=58
+   ->  Sort (actual time=15.145..15.147 rows=50.00 loops=1)
+         Sort Key: due_date, id
+         Sort Method: top-N heapsort  Memory: 30kB
+         Buffers: shared hit=4162 read=58
+         ->  Bitmap Heap Scan on tasks t (actual time=0.846..13.561 rows=19775.00 loops=1)
+               Recheck Cond: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7073-b238-d706342baec6'::uuid) AND (deleted_at IS NULL))
+               Heap Blocks: exact=4202
+               Buffers: shared hit=4162 read=58
+               ->  Bitmap Index Scan on tasks_project_status_idx (actual time=0.527..0.527 rows=19775.00 loops=1)
+                     Index Cond: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7073-b238-d706342baec6'::uuid))
+                     Index Searches: 1
+                     Buffers: shared hit=2 read=16
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.037 ms
+ Execution Time: 15.161 ms
+(18 rows)
+
+=== C. Column counts (TECHNICAL.md section 2) on the 200k-task project ===
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=35.274..35.274 rows=5.00 loops=1)
+   Sort Key: s."position"
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=21014 read=44
+   ->  GroupAggregate (actual time=4.091..35.267 rows=5.00 loops=1)
+         Group Key: s.id
+         Buffers: shared hit=21011 read=44
+         ->  Nested Loop Left Join (actual time=0.029..29.303 rows=196078.00 loops=1)
+               Buffers: shared hit=21011 read=44
+               ->  Index Scan using project_statuses_project_id_key on project_statuses s (actual time=0.015..0.016 rows=5.00 loops=1)
+                     Index Cond: (project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid)
+                     Index Searches: 1
+                     Buffers: shared hit=1 read=2
+               ->  Index Scan using tasks_project_status_idx on tasks t (actual time=0.009..4.126 rows=39215.60 loops=5)
+                     Index Cond: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = s.id))
+                     Index Searches: 5
+                     Buffers: shared hit=21010 read=42
+ Planning:
+   Buffers: shared hit=33
+ Planning Time: 0.163 ms
+ Execution Time: 35.294 ms
+(21 rows)
+
+--- C2. same, counting an indexed column instead of t.id
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=26.275..26.275 rows=5.00 loops=1)
+   Sort Key: s."position"
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=170 read=2
+   ->  HashAggregate (actual time=26.272..26.273 rows=5.00 loops=1)
+         Group Key: s.id
+         Batches: 1  Memory Usage: 32kB
+         Buffers: shared hit=170 read=2
+         ->  Nested Loop Left Join (actual time=0.044..13.861 rows=196078.00 loops=1)
+               Buffers: shared hit=170 read=2
+               ->  Bitmap Heap Scan on project_statuses s (actual time=0.027..0.028 rows=5.00 loops=1)
+                     Recheck Cond: (project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid)
+                     Heap Blocks: exact=1
+                     Buffers: shared hit=1 read=2
+                     ->  Bitmap Index Scan on project_statuses_project_category_idx (actual time=0.024..0.024 rows=5.00 loops=1)
+                           Index Cond: (project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid)
+                           Index Searches: 1
+                           Buffers: shared read=2
+               ->  Index Only Scan using tasks_project_status_idx on tasks t (actual time=0.005..1.174 rows=39215.60 loops=5)
+                     Index Cond: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = s.id))
+                     Heap Fetches: 0
+                     Index Searches: 5
+                     Buffers: shared hit=169
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.100 ms
+ Execution Time: 26.289 ms
+(27 rows)
+
+=== D. Deleting an unused status: tasks_status_fk check vs the partial index ===
+BEGIN
+INSERT 0 1
+                                                  QUERY PLAN                                                   
+---------------------------------------------------------------------------------------------------------------
+ Delete on project_statuses (actual time=0.014..0.014 rows=0.00 loops=1)
+   Buffers: shared hit=7
+   ->  Index Scan using project_statuses_pkey on project_statuses (actual time=0.002..0.002 rows=1.00 loops=1)
+         Index Cond: (id = '01a2493f-dc7d-7039-8f2d-3d2064ea672e'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.013 ms
+ Trigger for constraint tasks_status_fk: time=53.338 calls=1
+ Execution Time: 53.375 ms
+(9 rows)
+
+ROLLBACK
+--- D2. the RI lookup Postgres runs for that FK (no deleted_at predicate)
+                                                                  QUERY PLAN                                                                  
+----------------------------------------------------------------------------------------------------------------------------------------------
+ Gather
+   Workers Planned: 2
+   ->  Parallel Seq Scan on tasks
+         Filter: ((project_id = '01a2493e-8027-7523-a483-e5c1129c2667'::uuid) AND (status_id = '01a2493e-804b-7081-8a63-fff1eb262b88'::uuid))
+(4 rows)
+
+--- D3. deleteStatus move step, which includes soft-deleted tasks
+                                                                  QUERY PLAN                                                                  
+----------------------------------------------------------------------------------------------------------------------------------------------
+ Update on tasks
+   ->  Seq Scan on tasks
+         Filter: ((project_id = '01a2493e-8024-7f64-9bf0-62cf248e05dd'::uuid) AND (status_id = '01a2493e-804b-7081-8a63-fff1eb262b88'::uuid))
+(3 rows)
+
+--- D4. same delete with a full (non-partial) (project_id, status_id) index (rolled back)
+BEGIN
+CREATE INDEX
+INSERT 0 1
+                                                  QUERY PLAN                                                   
+---------------------------------------------------------------------------------------------------------------
+ Delete on project_statuses (actual time=0.006..0.006 rows=0.00 loops=1)
+   Buffers: shared hit=5
+   ->  Index Scan using project_statuses_pkey on project_statuses (actual time=0.002..0.002 rows=1.00 loops=1)
+         Index Cond: (id = '01a2493f-ddc6-779c-b578-83beb112a82b'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.014 ms
+ Trigger for constraint tasks_status_fk: time=0.169 calls=1
+ Execution Time: 0.179 ms
+(9 rows)
+
+ROLLBACK
+=== E. Deleting a small organization (org 500, 2,000 tasks) ===
+BEGIN
+UPDATE 1904
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Delete on organizations (actual time=0.029..0.029 rows=0.00 loops=1)
+   Buffers: shared hit=16 dirtied=2
+   ->  Index Scan using organizations_pkey on organizations (actual time=0.004..0.004 rows=1.00 loops=1)
+         Index Cond: (id = '01a2493e-7ffb-7a9e-bcce-d594e5302e3e'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=31
+ Planning Time: 0.058 ms
+ Trigger for constraint labels_organization_id_organizations_id_fk on organizations: time=0.129 calls=1
+ Trigger for constraint organization_members_organization_id_organizations_id_fk on organizations: time=0.293 calls=1
+ Trigger for constraint organization_settings_organization_id_organizations_id_fk on organizations: time=0.053 calls=1
+ Trigger for constraint projects_organization_id_organizations_id_fk on organizations: time=0.076 calls=1
+ Trigger for constraint task_activities_organization_id_organizations_id_fk on organizations: time=91.366 calls=1
+ Trigger for constraint tasks_assignee_fk on organization_members: time=3.919 calls=10
+ Trigger for constraint project_statuses_project_fk on projects: time=0.219 calls=10
+ Trigger for constraint tasks_project_fk on projects: time=4.260 calls=10
+ Trigger for constraint tasks_status_fk on project_statuses: time=2394.606 calls=50
+ Trigger for constraint task_activities_task_fk on tasks: time=10.987 calls=2000
+ Trigger for constraint task_comments_task_fk on tasks: time=3.208 calls=2000
+ Trigger for constraint task_labels_task_fk on tasks: time=2.866 calls=2000
+ Execution Time: 2512.215 ms
+(22 rows)
+
+ROLLBACK
+--- E2. the lookup behind task_activities.organization_id ON DELETE CASCADE
+                                    QUERY PLAN                                    
+----------------------------------------------------------------------------------
+ Delete on task_activities
+   ->  Seq Scan on task_activities
+         Filter: (organization_id = '01a2493e-7ffb-7a9e-bcce-d594e5302e3e'::uuid)
+(3 rows)
+
+=== F. Removing user 1 from org 1 (the 200k-task org) ===
+BEGIN
+                                             QUERY PLAN                                              
+-----------------------------------------------------------------------------------------------------
+ Update on tasks (actual time=151.171..151.172 rows=0.00 loops=1)
+   Buffers: shared hit=352604 read=2028 dirtied=6771 written=795
+   ->  Bitmap Heap Scan on tasks (actual time=8.325..21.788 rows=19168.00 loops=1)
+         Recheck Cond: (organization_id = '01a2493e-7ffa-76e2-a1e0-b9274c85eff8'::uuid)
+         Filter: (assignee_id = '01a2493e-7fe5-7270-b8a7-b3df14a6475a'::uuid)
+         Rows Removed by Filter: 182632
+         Heap Blocks: exact=4272
+         Buffers: shared hit=4275 read=1215
+         ->  Bitmap Index Scan on tasks_org_id_key (actual time=7.997..7.997 rows=201800.00 loops=1)
+               Index Cond: (organization_id = '01a2493e-7ffa-76e2-a1e0-b9274c85eff8'::uuid)
+               Index Searches: 1
+               Buffers: shared hit=3 read=1215
+ Planning Time: 0.024 ms
+ Execution Time: 151.205 ms
+(14 rows)
+
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Delete on organization_members (actual time=0.028..0.029 rows=0.00 loops=1)
+   Buffers: shared hit=3 read=3 dirtied=1
+   ->  Index Scan using organization_members_organization_id_user_id_pk on organization_members (actual time=0.019..0.020 rows=1.00 loops=1)
+         Index Cond: ((organization_id = '01a2493e-7ffa-76e2-a1e0-b9274c85eff8'::uuid) AND (user_id = '01a2493e-7fe5-7270-b8a7-b3df14a6475a'::uuid))
+         Index Searches: 1
+         Buffers: shared read=3
+ Planning Time: 0.042 ms
+ Trigger for constraint tasks_assignee_fk: time=15.224 calls=1
+ Execution Time: 15.261 ms
+(9 rows)
+
+ROLLBACK
+=== G. organization_settings guarantees ===
+--- G1. org with no settings row: its overdue task disappears from the cross-org overdue list
+BEGIN
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ overdue_rows_for_u51_including_new_org 
+----------------------------------------
+                                      0
+(1 row)
+
+ROLLBACK
+--- G2. invalid timezone accepted, then the overdue query fails for every member of that org
+BEGIN
+UPDATE 1
+      result       
+-------------------
+ timezone accepted
+(1 row)
+
+ count 
+-------
+  1593
+(1 row)
+
+ROLLBACK
+--- G3. default_statuses: default value, and malformed values accepted
+ column_default 
+----------------
+ '[]'::jsonb
+(1 row)
+
+BEGIN
+UPDATE 1
+UPDATE 1
+               result                
+-------------------------------------
+ malformed default_statuses accepted
+(1 row)
+
+ROLLBACK
+=== H. Duplicate status positions in one project ===
+BEGIN
+INSERT 0 1
+ position | count 
+----------+-------
+        0 |     2
+(1 row)
+
+ROLLBACK
+=== I. "Append-only" task_activities accepts UPDATE and DELETE ===
+BEGIN
+ activity_rows_rewritten 
+-------------------------
+                       2
+(1 row)
+
+ activity_rows_deleted 
+-----------------------
+                     2
+(1 row)
+
+ROLLBACK
+=== J. Non-members as comment author / task creator / activity actor ===
+BEGIN
+INSERT 0 1
+INSERT 0 1
+                 result                 
+----------------------------------------
+ non-member author and creator accepted
+(1 row)
+
+ROLLBACK
+=== K. Task created in an archived project ===
+BEGIN
+UPDATE 1
+INSERT 0 1
+                result                 
+---------------------------------------
+ insert into archived project accepted
+(1 row)
+
+ROLLBACK
+=== L. Changing a status category reclassifies tasks with no history ===
+BEGIN
+ overdue_before 
+----------------
+          16452
+(1 row)
+
+ activity_rows_before 
+----------------------
+               403600
+(1 row)
+
+UPDATE 1
+ overdue_after 
+---------------
+        143969
+(1 row)
+
+ activity_rows_after 
+---------------------
+              403600
+(1 row)
+
+ROLLBACK
+=== M. Zero owners is a valid state for the database ===
+BEGIN
+UPDATE 1
+ owners_left 
+-------------
+           0
+(1 row)
+
+ROLLBACK
+=== N. Raw SQL update leaves updated_at unchanged ===
+BEGIN
+UPDATE 1
+ updated_at_unchanged 
+----------------------
+ t
+(1 row)
+
+ROLLBACK
+=== O. Sizes: tasks and its indexes, task_activities and its indexes ===
+             relname              |  size  
+----------------------------------+--------
+ task_activities                  | 381 MB
+ task_activities_pkey             | 72 MB
+ task_activities_task_created_idx | 139 MB
+ tasks                            | 194 MB
+ tasks_assignee_due_idx           | 45 MB
+ tasks_org_id_key                 | 57 MB
+ tasks_pkey                       | 36 MB
+ tasks_project_status_idx         | 14 MB
+(8 rows)
+
+=== P. RLS and policies in v1 ===
+     relname     | relrowsecurity 
+-----------------+----------------
+ projects        | f
+ task_activities | f
+ tasks           | f
+(3 rows)
+
+ policies 
+----------
+        0
+(1 row)
+
