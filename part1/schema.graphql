@@ -1,0 +1,431 @@
+"""
+Task 1.1: GraphQL schema v1 for the multi-tenant project management platform.
+
+Backed by the Drizzle data model in db/schema.ts (SQL: db/migrations/0000_v1_schema.sql).
+
+Authorization model:
+- Every object belongs to exactly one organization. A caller sees an object only if
+  they are a member of its organization; otherwise the API returns null / not found,
+  never another tenant's data.
+- @requiresRole marks the minimum organization role for a field or mutation.
+  Roles are ordered OWNER > ADMIN > MEMBER > VIEWER, and a higher role satisfies a lower one.
+  Fields without the directive need membership only (VIEWER).
+"""
+directive @requiresRole(role: Role!) on FIELD_DEFINITION
+
+"ISO-8601 timestamp with timezone, e.g. 2026-12-06T10:15:00Z."
+scalar DateTime
+
+"Calendar date without time, e.g. 2026-12-24."
+scalar Date
+
+"Arbitrary JSON value (used for activity old/new values)."
+scalar JSON
+
+# ---------------------------------------------------------------------------
+# Enums
+# ---------------------------------------------------------------------------
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+"Stored as 0-4 so it sorts naturally."
+enum Priority {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+"""
+Every custom status belongs to one fixed category. "Done" and "overdue" are decided by
+the category, never by the status name.
+"""
+enum StatusCategory {
+  BACKLOG
+  UNSTARTED
+  STARTED
+  COMPLETED
+  CANCELED
+}
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  COMMENTED
+  DELETED
+  RESTORED
+}
+
+enum TaskOrderField {
+  CREATED_AT
+  DUE_DATE
+  PRIORITY
+  UPDATED_AT
+}
+
+enum OrderDirection {
+  ASC
+  DESC
+}
+
+# ---------------------------------------------------------------------------
+# Pagination (Relay-style cursor connections)
+# ---------------------------------------------------------------------------
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type TaskEdge {
+  cursor: String!
+  node: Task!
+}
+
+type TaskConnection {
+  edges: [TaskEdge!]!
+  pageInfo: PageInfo!
+}
+
+type CommentEdge {
+  cursor: String!
+  node: Comment!
+}
+
+type CommentConnection {
+  edges: [CommentEdge!]!
+  pageInfo: PageInfo!
+}
+
+type TaskActivityEdge {
+  cursor: String!
+  node: TaskActivity!
+}
+
+type TaskActivityConnection {
+  edges: [TaskActivityEdge!]!
+  pageInfo: PageInfo!
+}
+
+type OrganizationMemberEdge {
+  cursor: String!
+  node: OrganizationMember!
+}
+
+type OrganizationMemberConnection {
+  edges: [OrganizationMemberEdge!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Core types
+# ---------------------------------------------------------------------------
+
+type User {
+  id: ID!
+  name: String!
+  "Visible to the user themselves and to admins of a shared organization."
+  email: String
+  avatarUrl: String
+  "Organizations the viewer shares with this user (all of them, for the viewer)."
+  memberships: [OrganizationMember!]!
+  """
+  Tasks assigned to this user across every project the caller can see, optionally limited to
+  one organization. Example: "my overdue tasks across projects" is
+  viewer.assignedTasks(filter: { overdue: true }).
+  """
+  assignedTasks(
+    organizationId: ID
+    filter: TaskFilter
+    orderBy: TaskOrder
+    first: Int = 50
+    after: String
+  ): TaskConnection!
+}
+
+"A tenant. The brief's \"workspace\" is the same thing."
+type Organization {
+  id: ID!
+  name: String!
+  slug: String!
+  "The caller's role in this organization."
+  viewerRole: Role!
+  settings: OrganizationSettings!
+  members(first: Int = 50, after: String): OrganizationMemberConnection!
+  projects(includeArchived: Boolean = false): [Project!]!
+  labels: [Label!]!
+  createdAt: DateTime!
+}
+
+"Workspace-level settings."
+type OrganizationSettings {
+  "IANA timezone; \"today\" for overdue checks is computed in this zone."
+  timezone: String!
+  defaultTaskPriority: Priority!
+  membersCanCreateProjects: Boolean!
+  "Statuses copied into each new project."
+  defaultStatuses: [StatusTemplate!]!
+}
+
+type StatusTemplate {
+  name: String!
+  category: StatusCategory!
+  color: String!
+}
+
+type OrganizationMember {
+  organization: Organization!
+  user: User!
+  role: Role!
+  joinedAt: DateTime!
+}
+
+type Project {
+  id: ID!
+  organization: Organization!
+  name: String!
+  description: String
+  createdBy: User!
+  archivedAt: DateTime
+  "The project's board columns, in display order."
+  statuses: [ProjectStatus!]!
+  tasks(
+    filter: TaskFilter
+    orderBy: TaskOrder
+    first: Int = 50
+    after: String
+  ): TaskConnection!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type ProjectStatus {
+  id: ID!
+  project: Project!
+  name: String!
+  category: StatusCategory!
+  color: String!
+  position: Int!
+}
+
+type Label {
+  id: ID!
+  name: String!
+  color: String!
+}
+
+type Task {
+  id: ID!
+  organization: Organization!
+  project: Project!
+  status: ProjectStatus!
+  assignee: User
+  creator: User!
+  title: String!
+  description: String
+  priority: Priority!
+  dueDate: Date
+  "True when dueDate is before today (org timezone) and the status category is not COMPLETED or CANCELED."
+  isOverdue: Boolean!
+  labels: [Label!]!
+  comments(first: Int = 20, after: String): CommentConnection!
+  "Newest first."
+  activity(first: Int = 20, after: String): TaskActivityConnection!
+  "Set when the task is soft-deleted; null for live tasks."
+  deletedAt: DateTime
+  deletedBy: User
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Comment {
+  id: ID!
+  task: Task!
+  author: User!
+  "Null once the comment is deleted (the thread keeps a placeholder)."
+  body: String
+  deletedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"One entry in a task's history: who changed what, when."
+type TaskActivity {
+  id: ID!
+  task: Task!
+  "Null for system-initiated changes."
+  actor: User
+  action: ActivityAction!
+  "For UPDATED: which field changed, e.g. \"status\", \"assignee\", \"dueDate\"."
+  field: String
+  oldValue: JSON
+  newValue: JSON
+  createdAt: DateTime!
+}
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+
+"All conditions are ANDed; values inside one list are ORed."
+input TaskFilter {
+  statusIds: [ID!]
+  statusCategories: [StatusCategory!]
+  "Use null inside the list to include unassigned tasks."
+  assigneeIds: [ID]
+  priorities: [Priority!]
+  labelIds: [ID!]
+  "Inclusive."
+  dueAfter: Date
+  "Inclusive."
+  dueBefore: Date
+  "Shortcut for: due before today (org timezone) and category not COMPLETED/CANCELED."
+  overdue: Boolean
+  "Include soft-deleted tasks. Requires ADMIN in the task's organization."
+  includeDeleted: Boolean = false
+}
+
+input TaskOrder {
+  field: TaskOrderField!
+  direction: OrderDirection!
+}
+
+input CreateProjectInput {
+  organizationId: ID!
+  name: String!
+  description: String
+}
+
+input UpdateProjectInput {
+  name: String
+  description: String
+}
+
+input CreateStatusInput {
+  projectId: ID!
+  name: String!
+  category: StatusCategory!
+  color: String
+  "Defaults to the end of the board."
+  position: Int
+}
+
+input UpdateStatusInput {
+  name: String
+  category: StatusCategory
+  color: String
+}
+
+input CreateLabelInput {
+  organizationId: ID!
+  name: String!
+  color: String
+}
+
+input UpdateLabelInput {
+  name: String
+  color: String
+}
+
+input CreateTaskInput {
+  projectId: ID!
+  title: String!
+  description: String
+  "Defaults to the project's first status."
+  statusId: ID
+  assigneeId: ID
+  "Defaults to the organization's defaultTaskPriority."
+  priority: Priority
+  dueDate: Date
+  labelIds: [ID!]
+}
+
+"Omitted fields are left unchanged; an explicit null clears a nullable field."
+input UpdateTaskInput {
+  title: String
+  description: String
+  statusId: ID
+  assigneeId: ID
+  priority: Priority
+  dueDate: Date
+  labelIds: [ID!]
+}
+
+input StatusTemplateInput {
+  name: String!
+  category: StatusCategory!
+  color: String!
+}
+
+input UpdateOrganizationSettingsInput {
+  timezone: String
+  defaultTaskPriority: Priority
+  membersCanCreateProjects: Boolean
+  defaultStatuses: [StatusTemplateInput!]
+}
+
+# ---------------------------------------------------------------------------
+# Root types
+# ---------------------------------------------------------------------------
+
+type Query {
+  "The authenticated user."
+  viewer: User!
+  organization(id: ID!): Organization
+  project(id: ID!): Project
+  task(id: ID!): Task
+}
+
+type Mutation {
+  # Organization
+  updateOrganizationSettings(organizationId: ID!, input: UpdateOrganizationSettingsInput!): OrganizationSettings!
+    @requiresRole(role: OWNER)
+  "Existing users only (invitations are out of scope). Only an OWNER can grant OWNER or ADMIN."
+  addMember(organizationId: ID!, userId: ID!, role: Role!): OrganizationMember! @requiresRole(role: ADMIN)
+  "Same rule as addMember: only an OWNER can grant OWNER or ADMIN. The last OWNER cannot be demoted."
+  updateMemberRole(organizationId: ID!, userId: ID!, role: Role!): OrganizationMember! @requiresRole(role: ADMIN)
+  "Unassigns the member's tasks in the same transaction. The last OWNER cannot be removed."
+  removeMember(organizationId: ID!, userId: ID!): Boolean! @requiresRole(role: ADMIN)
+
+  # Projects (MEMBERs may create projects when settings.membersCanCreateProjects is true)
+  createProject(input: CreateProjectInput!): Project! @requiresRole(role: MEMBER)
+  updateProject(id: ID!, input: UpdateProjectInput!): Project! @requiresRole(role: ADMIN)
+  archiveProject(id: ID!): Project! @requiresRole(role: ADMIN)
+  unarchiveProject(id: ID!): Project! @requiresRole(role: ADMIN)
+
+  # Statuses (board columns)
+  createStatus(input: CreateStatusInput!): ProjectStatus! @requiresRole(role: ADMIN)
+  updateStatus(id: ID!, input: UpdateStatusInput!): ProjectStatus! @requiresRole(role: ADMIN)
+  "Sets the column order; statusIds must list every status of the project exactly once."
+  reorderStatuses(projectId: ID!, statusIds: [ID!]!): [ProjectStatus!]! @requiresRole(role: ADMIN)
+  "Moves the status's tasks (including soft-deleted ones) to moveTasksTo, then deletes it."
+  deleteStatus(id: ID!, moveTasksTo: ID!): Boolean! @requiresRole(role: ADMIN)
+
+  # Labels
+  createLabel(input: CreateLabelInput!): Label! @requiresRole(role: MEMBER)
+  updateLabel(id: ID!, input: UpdateLabelInput!): Label! @requiresRole(role: ADMIN)
+  deleteLabel(id: ID!): Boolean! @requiresRole(role: ADMIN)
+
+  # Tasks (every change also writes a TaskActivity row in the same transaction)
+  createTask(input: CreateTaskInput!): Task! @requiresRole(role: MEMBER)
+  updateTask(id: ID!, input: UpdateTaskInput!): Task! @requiresRole(role: MEMBER)
+  "Soft delete: the task is hidden but kept, with its history, and can be restored."
+  deleteTask(id: ID!): Task! @requiresRole(role: MEMBER)
+  "Undoes deleteTask. ADMIN and above, so restores are a deliberate act."
+  restoreTask(id: ID!): Task! @requiresRole(role: ADMIN)
+
+  # Comments
+  addComment(taskId: ID!, body: String!): Comment! @requiresRole(role: MEMBER)
+  "Authors only."
+  editComment(id: ID!, body: String!): Comment! @requiresRole(role: MEMBER)
+  "Authors, or ADMIN and above."
+  deleteComment(id: ID!): Comment! @requiresRole(role: MEMBER)
+}
