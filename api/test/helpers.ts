@@ -155,7 +155,12 @@ export async function addMember(pool: pg.Pool, orgId: string, userId: string, ro
 export type Project = { id: string; orgId: string; status: Record<StatusCategory, string> };
 
 /** A project with one status per category, in board order. */
-export async function createProject(pool: pg.Pool, orgId: string, creatorId: string, name = 'Project'): Promise<Project> {
+export async function createProject(
+  pool: pg.Pool,
+  orgId: string,
+  creatorId: string,
+  name = 'Project',
+): Promise<Project> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into projects (organization_id, name, created_by_id) values ($1, $2, $3) returning id`,
     [orgId, name, creatorId],

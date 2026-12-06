@@ -140,7 +140,12 @@ export const mutations = {
       const [project] = await tx
         .select({ id: projects.id, organizationId: projects.organizationId })
         .from(projects)
-        .where(and(inArray(projects.organizationId, [...ctx.orgIds]), eq(projects.id, uuidArg(input.projectId, 'projectId'))));
+        .where(
+          and(
+            inArray(projects.organizationId, [...ctx.orgIds]),
+            eq(projects.id, uuidArg(input.projectId, 'projectId')),
+          ),
+        );
       if (!project) throw notFound('Project');
       requireRole(ctx, project.organizationId, 'member');
 
@@ -180,9 +185,14 @@ export const mutations = {
       };
       const labelIds = await checkLabels(tx, project.organizationId, input.labelIds ?? []);
 
-      const [task] = await tx.insert(tasks).values(values).returning({ id: tasks.id, organizationId: tasks.organizationId });
+      const [task] = await tx
+        .insert(tasks)
+        .values(values)
+        .returning({ id: tasks.id, organizationId: tasks.organizationId });
       if (labelIds.length > 0) {
-        await tx.insert(taskLabels).values(labelIds.map((labelId) => ({ organizationId: task.organizationId, taskId: task.id, labelId })));
+        await tx
+          .insert(taskLabels)
+          .values(labelIds.map((labelId) => ({ organizationId: task.organizationId, taskId: task.id, labelId })));
       }
       // The row itself holds the starting values; later UPDATED rows carry each old value.
       await log(tx, task, ctx, [{ action: 'created' }]);
@@ -235,10 +245,14 @@ export const mutations = {
           const removed = current.filter((labelId) => !next.includes(labelId));
           const added = next.filter((labelId) => !current.includes(labelId));
           if (removed.length > 0) {
-            await tx.delete(taskLabels).where(and(eq(taskLabels.taskId, task.id), inArray(taskLabels.labelId, removed)));
+            await tx
+              .delete(taskLabels)
+              .where(and(eq(taskLabels.taskId, task.id), inArray(taskLabels.labelId, removed)));
           }
           if (added.length > 0) {
-            await tx.insert(taskLabels).values(added.map((labelId) => ({ organizationId: task.organizationId, taskId: task.id, labelId })));
+            await tx
+              .insert(taskLabels)
+              .values(added.map((labelId) => ({ organizationId: task.organizationId, taskId: task.id, labelId })));
           }
           // The labels field reads through this request's loader, which may still hold the old
           // labels from an earlier field of the same request.
@@ -249,7 +263,10 @@ export const mutations = {
 
       if (changes.length > 0) {
         // Set explicitly so a change to labels alone still moves updatedAt.
-        await tx.update(tasks).set({ ...set, updatedAt: new Date() }).where(eq(tasks.id, task.id));
+        await tx
+          .update(tasks)
+          .set({ ...set, updatedAt: new Date() })
+          .where(eq(tasks.id, task.id));
         await log(tx, task, ctx, changes);
       }
       return writtenTask(tx, ctx.orgIds, task.id);

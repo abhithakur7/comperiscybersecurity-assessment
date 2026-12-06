@@ -30,7 +30,12 @@ function uniqueById(tasks: TaskCardFields[]): TaskCardFields[] {
  * For people who can edit, it is also where cards are dropped (Lanes.tsx), and it starts
  * with an "Add task" field.
  */
-export function BoardColumn({ projectId, status, filter, count }: {
+export function BoardColumn({
+  projectId,
+  status,
+  filter,
+  count,
+}: {
   projectId: string;
   status: ProjectStatus;
   filter: TaskFilter;
@@ -44,7 +49,11 @@ export function BoardColumn({ projectId, status, filter, count }: {
   );
   const { data, error, refetch, fetchMore, networkStatus } = useQuery(COLUMN_TASKS, { variables });
   // Highlighted while a card from another column is over it.
-  const { setNodeRef, isOver, active } = useDroppable({ id: status.id, data: { name: status.name }, disabled: !canEdit });
+  const { setNodeRef, isOver, active } = useDroppable({
+    id: status.id,
+    data: { name: status.name },
+    disabled: !canEdit,
+  });
   const isDropTarget = isOver && (active?.data.current as DragData | undefined)?.statusId !== status.id;
   // A failed "Load more" keeps the cards already shown, so it gets its own error.
   const [moreError, setMoreError] = useState<ErrorLike | null>(null);
@@ -68,7 +77,9 @@ export function BoardColumn({ projectId, status, filter, count }: {
         {/* Muted for every status except completed ones; the color is set in CSS by category. */}
         <span className="dot" data-category={status.category} aria-hidden="true" />
         <h2 id={headingId}>{status.name}</h2>
-        <span className="count" aria-label={`${count} tasks`}>{count}</span>
+        <span className="count" aria-label={`${count} tasks`}>
+          {count}
+        </span>
       </header>
 
       <div className="column-body">

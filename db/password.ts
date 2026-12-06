@@ -43,7 +43,13 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, n, r, p, salt, key, ...rest] = stored.split('$');
   const params = [n, r, p].map(Number);
-  if (scheme !== 'scrypt' || rest.length > 0 || !salt || !key || !params.every((x) => Number.isSafeInteger(x) && x > 0)) {
+  if (
+    scheme !== 'scrypt' ||
+    rest.length > 0 ||
+    !salt ||
+    !key ||
+    !params.every((x) => Number.isSafeInteger(x) && x > 0)
+  ) {
     return false;
   }
   const expected = Buffer.from(key, 'base64');

@@ -50,7 +50,15 @@ export const useBoardActions = () => useContext(BoardActionsContext);
 /** Statuses in these categories are finished, so a task in one is never overdue. */
 const FINISHED = new Set(['COMPLETED', 'CANCELED']);
 
-export function useBoardActionsFor({ canEdit, projectId, filter, boardFilter, statuses, refetchBoard, notify }: {
+export function useBoardActionsFor({
+  canEdit,
+  projectId,
+  filter,
+  boardFilter,
+  statuses,
+  refetchBoard,
+  notify,
+}: {
   canEdit: boolean;
   projectId: string;
   /** The filter the columns and the summary are queried with. */
@@ -73,7 +81,11 @@ export function useBoardActionsFor({ canEdit, projectId, filter, boardFilter, st
 
     // After a move, add or delete. A failed refetch shows as the board's own error state.
     const settle = () => {
-      dropOtherFilters(client.cache as InMemoryCache, scope, statuses.map((status) => status.id));
+      dropOtherFilters(
+        client.cache as InMemoryCache,
+        scope,
+        statuses.map((status) => status.id),
+      );
       refetchBoard().catch(() => {});
     };
     const failed = (title: string) => (error: unknown) => {
@@ -104,12 +116,15 @@ export function useBoardActionsFor({ canEdit, projectId, filter, boardFilter, st
             if (shown) pinToColumn(cache, scope, to, moved);
             adjustCounts(cache, scope, shown ? { [from]: -1, [to]: 1 } : { [from]: -1 });
           },
-        }).then(({ data }) => {
-          settle();
-          if (data && !matchesFilter(data.updateTask, boardFilter)) {
-            filteredOut(`Moved “${task.title}” to ${target?.name ?? 'another column'}`);
-          }
-        }, failed(`Couldn’t move “${task.title}”`));
+        }).then(
+          ({ data }) => {
+            settle();
+            if (data && !matchesFilter(data.updateTask, boardFilter)) {
+              filteredOut(`Moved “${task.title}” to ${target?.name ?? 'another column'}`);
+            }
+          },
+          failed(`Couldn’t move “${task.title}”`),
+        );
       },
 
       async create(statusId, title) {
@@ -153,5 +168,18 @@ export function useBoardActionsFor({ canEdit, projectId, filter, boardFilter, st
         }).then(settle, failed(`Couldn’t delete “${task.title}”`));
       },
     };
-  }, [canEdit, projectId, filter, boardFilter, statuses, client, refetchBoard, notify, moveTask, createTask, renameTask, deleteTask]);
+  }, [
+    canEdit,
+    projectId,
+    filter,
+    boardFilter,
+    statuses,
+    client,
+    refetchBoard,
+    notify,
+    moveTask,
+    createTask,
+    renameTask,
+    deleteTask,
+  ]);
 }

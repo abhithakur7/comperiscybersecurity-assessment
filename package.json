@@ -20,7 +20,9 @@
     "web:dev": "pnpm --filter web dev",
     "web:build": "pnpm --filter web build",
     "typecheck": "tsc && pnpm --filter api typecheck && pnpm --filter web typecheck",
-    "schema:check": "node scripts/check-graphql.mjs part1/schema.graphql && node scripts/check-graphql.mjs api/schema.graphql"
+    "schema:check": "node scripts/check-graphql.mjs part1/schema.graphql && node scripts/check-graphql.mjs api/schema.graphql",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -29,6 +31,7 @@
     "drizzle-orm": "^0.45.4",
     "graphql": "^17.1.0",
     "pg": "^8.23.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }
 }

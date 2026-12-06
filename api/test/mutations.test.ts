@@ -43,7 +43,12 @@ const api = setupApi(async (pool) => {
   ];
   const org = await createOrg(pool);
   await pool.query('update organization_settings set default_task_priority = 2 where organization_id = $1', [org]);
-  for (const [user, role] of [[owner, 'owner'], [admin, 'admin'], [member, 'member'], [viewer, 'viewer']] as const) {
+  for (const [user, role] of [
+    [owner, 'owner'],
+    [admin, 'admin'],
+    [member, 'member'],
+    [viewer, 'viewer'],
+  ] as const) {
     await addMember(pool, org, user, role);
   }
   project = await createProject(pool, org, owner, 'Board');
@@ -181,7 +186,12 @@ test('createTask: an id from another project or organization, or an empty title,
 // ---------------------------------------------------------------------------
 
 test('updateTask: one activity row per changed field, with the old and new value', async () => {
-  const id = await createTask(api.pool, project, { creatorId: owner, assigneeId: member, priority: 1, labelIds: [label2] });
+  const id = await createTask(api.pool, project, {
+    creatorId: owner,
+    assigneeId: member,
+    priority: 1,
+    labelIds: [label2],
+  });
   const res = await api.gql(member, UPDATE, {
     id,
     input: {
@@ -441,7 +451,10 @@ test('the change and its activity row are one transaction: a failed activity wri
   try {
     const attempts = [
       ['createTask', () => api.gql(member, CREATE, { input: { projectId: project.id, title: 'Never' } })],
-      ['updateTask', () => api.gql(member, UPDATE, { id, input: { title: 'Never', statusId: project.status.started } })],
+      [
+        'updateTask',
+        () => api.gql(member, UPDATE, { id, input: { title: 'Never', statusId: project.status.started } }),
+      ],
       ['deleteTask', () => api.gql(member, DELETE, { id })],
     ] as const;
     for (const [name, attempt] of attempts) {

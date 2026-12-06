@@ -15,7 +15,11 @@ const UNASSIGNED = '__unassigned__';
  * A controlled component: the filter lives in TaskBoard, and every change goes through
  * `onChange`.
  */
-export function FilterBar({ value, onChange, assignees }: {
+export function FilterBar({
+  value,
+  onChange,
+  assignees,
+}: {
   value: BoardFilter;
   onChange: (next: BoardFilter) => void;
   /** Everyone with a task in the project (plus null for unassigned tasks). */
@@ -23,9 +27,7 @@ export function FilterBar({ value, onChange, assignees }: {
 }) {
   const people = useMemo(
     () =>
-      assignees
-        .flatMap(({ assignee }) => (assignee ? [assignee] : []))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      assignees.flatMap(({ assignee }) => (assignee ? [assignee] : [])).sort((a, b) => a.name.localeCompare(b.name)),
     [assignees],
   );
   const hasUnassigned = assignees.some(({ assignee }) => assignee === null);

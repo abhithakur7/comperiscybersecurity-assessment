@@ -37,7 +37,13 @@ function Avatar({ user }: { user: UserRef | null }) {
  * The card itself only shows a task. BoardCard makes it draggable (`ref` and `dragProps`)
  * and swaps the title for a field while it is renamed (`titleEditor`).
  */
-export function TaskCard({ task, ref, dragProps, titleEditor, overlay = false }: {
+export function TaskCard({
+  task,
+  ref,
+  dragProps,
+  titleEditor,
+  overlay = false,
+}: {
   task: TaskCardFields;
   ref?: Ref<HTMLElement>;
   /** dnd-kit's attributes and listeners, when the card can be dragged. */

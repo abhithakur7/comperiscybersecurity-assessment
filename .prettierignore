@@ -1,0 +1,12 @@
+# Generated
+pnpm-lock.yaml
+db/migrations/
+
+# Never edited (docs/ASSUMPTIONS.md): Tasks 1.1 and 1.2 stay as v1 (#5), and the transcripts are unedited (#1)
+part1/schema.graphql
+docs/TECHNICAL.md
+docs/transcripts/
+
+# Left as written: the CSS keeps one rule per line, and the Markdown is prose
+*.css
+*.md

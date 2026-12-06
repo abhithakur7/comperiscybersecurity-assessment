@@ -59,7 +59,13 @@ export function createLoaders(db: Db, callerOrgIds: readonly string[]) {
     ),
 
     project: new DataLoader(async (ids: readonly string[]) =>
-      oneEach(ids, await db.select().from(projects).where(inArray(projects.id, [...ids]))),
+      oneEach(
+        ids,
+        await db
+          .select()
+          .from(projects)
+          .where(inArray(projects.id, [...ids])),
+      ),
     ),
 
     /** All of an organization's projects, archived ones included (the resolver filters). */

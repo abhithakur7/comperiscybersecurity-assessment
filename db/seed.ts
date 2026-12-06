@@ -71,8 +71,20 @@ const LABELS = [
   ['design', '#ec4899'],
 ];
 const VERBS = ['Fix', 'Add', 'Refactor', 'Document', 'Test', 'Design', 'Migrate', 'Review', 'Remove', 'Speed up'];
-const NOUNS = ['login form', 'billing page', 'search index', 'onboarding flow', 'API rate limits', 'export to CSV',
-  'dark mode', 'audit log', 'email templates', 'settings page', 'error tracking', 'push notifications'];
+const NOUNS = [
+  'login form',
+  'billing page',
+  'search index',
+  'onboarding flow',
+  'API rate limits',
+  'export to CSV',
+  'dark mode',
+  'audit log',
+  'email templates',
+  'settings page',
+  'error tracking',
+  'push notifications',
+];
 
 /** mulberry32: a small seeded PRNG, so the seed data is the same on every run. */
 function prng(seed: number) {
@@ -114,10 +126,12 @@ try {
 
   let taskCount = 0;
   for (const org of ORGS) {
-    const { rows: [{ id: orgId }] } = await client.query<{ id: string }>(
-      'insert into organizations (name, slug) values ($1, $2) returning id',
-      [org.name, org.slug],
-    );
+    const {
+      rows: [{ id: orgId }],
+    } = await client.query<{ id: string }>('insert into organizations (name, slug) values ($1, $2) returning id', [
+      org.name,
+      org.slug,
+    ]);
     await client.query(
       'insert into organization_settings (organization_id, timezone, default_statuses) values ($1, $2, $3)',
       [orgId, org.timezone, JSON.stringify(STATUSES.map(({ name, category, color }) => ({ name, category, color })))],
@@ -146,7 +160,9 @@ try {
     const owner = memberIds[0];
 
     for (const project of org.projects) {
-      const { rows: [{ id: projectId }] } = await client.query<{ id: string }>(
+      const {
+        rows: [{ id: projectId }],
+      } = await client.query<{ id: string }>(
         `insert into projects (organization_id, name, created_by_id, archived_at)
          values ($1, $2, $3, case when $4 then now() end) returning id`,
         [orgId, project.name, owner, project.archived ?? false],
@@ -164,7 +180,9 @@ try {
       for (let i = 0; i < project.tasks; i++) {
         const status = weighted(STATUSES);
         const deleted = random() < 0.03;
-        const { rows: [{ id: taskId }] } = await client.query<{ id: string }>(
+        const {
+          rows: [{ id: taskId }],
+        } = await client.query<{ id: string }>(
           `insert into tasks (organization_id, project_id, status_id, creator_id, assignee_id, title, priority,
                               due_date, deleted_at, deleted_by_id)
            values ($1, $2, $3, $4, $5, $6, $7,

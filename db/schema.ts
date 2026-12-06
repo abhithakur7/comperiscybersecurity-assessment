@@ -63,7 +63,10 @@ const isOneOf = (column: AnyPgColumn, values: readonly string[]): SQL =>
 // ---------------------------------------------------------------------------
 
 /** Time-ordered UUIDs (PG18 built-in): good B-tree locality and usable as a pagination tiebreaker. */
-const id = () => uuid().primaryKey().default(sql`uuidv7()`);
+const id = () =>
+  uuid()
+    .primaryKey()
+    .default(sql`uuidv7()`);
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 /** Kept current by Drizzle on every update made through the ORM. */
 const updatedAt = () =>
@@ -134,7 +137,10 @@ export const organizationSettings = pgTable(
     defaultTaskPriority: smallint().notNull().default(0),
     membersCanCreateProjects: boolean().notNull().default(true),
     /** Statuses copied into every new project (each project can then customize its own). */
-    defaultStatuses: jsonb().$type<DefaultStatusTemplate>().notNull().default(sql`'[]'::jsonb`),
+    defaultStatuses: jsonb()
+      .$type<DefaultStatusTemplate>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -294,9 +300,13 @@ export const tasks = pgTable(
     unique('tasks_org_id_key').on(t.organizationId, t.id),
     // Board: a project's live tasks, grouped by status. `id` last so one column's page
     // in id order is a single index range (migration 0001, critique P2).
-    index('tasks_project_status_id_idx').on(t.projectId, t.statusId, t.id).where(sql`${t.deletedAt} is null`),
+    index('tasks_project_status_id_idx')
+      .on(t.projectId, t.statusId, t.id)
+      .where(sql`${t.deletedAt} is null`),
     // "My overdue tasks across projects": assignee + due date over live tasks.
-    index('tasks_assignee_due_idx').on(t.assigneeId, t.dueDate).where(sql`${t.deletedAt} is null`),
+    index('tasks_assignee_due_idx')
+      .on(t.assigneeId, t.dueDate)
+      .where(sql`${t.deletedAt} is null`),
     check(
       'tasks_priority_check',
       sql`${t.priority} between ${sql.raw(String(PRIORITY_MIN))} and ${sql.raw(String(PRIORITY_MAX))}`,

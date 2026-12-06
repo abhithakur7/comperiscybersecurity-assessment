@@ -97,11 +97,10 @@ test('R2: memberships show only organizations the caller shares', async () => {
 });
 
 test('another organization’s project and task come back as null, with no error', async () => {
-  const res = await api.gql(
-    Y,
-    `query ($p: ID!, $t: ID!) { project(id: $p) { id } task(id: $t) { id } }`,
-    { p: projectB, t: tasksB[0] },
-  );
+  const res = await api.gql(Y, `query ($p: ID!, $t: ID!) { project(id: $p) { id } task(id: $t) { id } }`, {
+    p: projectB,
+    t: tasksB[0],
+  });
   assert.equal(res.errors, undefined);
   assert.deepEqual(res.data, { project: null, task: null });
 

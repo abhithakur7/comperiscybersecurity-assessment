@@ -81,7 +81,12 @@ function filterConditions(filter?: TaskFilter | null): SQL[] {
   if (!filter) return [];
   const conditions: SQL[] = [];
   if (filter.statusIds) {
-    conditions.push(inArray(tasks.statusId, filter.statusIds.map((id) => uuidArg(id, 'statusIds'))));
+    conditions.push(
+      inArray(
+        tasks.statusId,
+        filter.statusIds.map((id) => uuidArg(id, 'statusIds')),
+      ),
+    );
   }
   if (filter.assigneeIds) {
     const ids = filter.assigneeIds.filter((id) => id !== null).map((id) => uuidArg(id, 'assigneeIds'));
@@ -147,7 +152,9 @@ export type TaskRow = Awaited<ReturnType<typeof taskPage>>['edges'][number]['nod
 
 /** One live task, or null if it is missing, soft-deleted or outside the caller's organizations. */
 export async function findTask(db: Db, orgIds: readonly string[], id: string): Promise<TaskRow | null> {
-  const [row] = await selectTaskRows(db).where(scope(orgIds, eq(tasks.id, id))).limit(1);
+  const [row] = await selectTaskRows(db)
+    .where(scope(orgIds, eq(tasks.id, id)))
+    .limit(1);
   return row ?? null;
 }
 

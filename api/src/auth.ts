@@ -39,7 +39,13 @@ export function readSessionToken(request: Request): string | undefined {
 }
 
 function sessionCookie(token: string, maxAgeSeconds: number): string {
-  const attributes = [`${SESSION_COOKIE}=${token}`, 'HttpOnly', 'SameSite=Strict', 'Path=/', `Max-Age=${maxAgeSeconds}`];
+  const attributes = [
+    `${SESSION_COOKIE}=${token}`,
+    'HttpOnly',
+    'SameSite=Strict',
+    'Path=/',
+    `Max-Age=${maxAgeSeconds}`,
+  ];
   // Safari refuses Secure cookies on http://localhost, where the board runs in development.
   if (process.env.NODE_ENV === 'production') attributes.push('Secure');
   return attributes.join('; ');

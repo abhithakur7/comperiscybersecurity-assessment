@@ -66,7 +66,12 @@ function focusCard(taskId: string, framesLeft = 10) {
  * up, the arrows choose a column, Space or Enter drops it and Escape cancels. Screen
  * readers hear each step, with the task's title and the columns' names.
  */
-export function Lanes({ projectId, statuses, filter, countByStatus }: {
+export function Lanes({
+  projectId,
+  statuses,
+  filter,
+  countByStatus,
+}: {
   projectId: string;
   statuses: ProjectStatus[];
   filter: TaskFilter;

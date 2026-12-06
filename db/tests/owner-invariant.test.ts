@@ -86,10 +86,10 @@ async function seedOrg(roles: Role[]): Promise<{ orgId: string; users: string[] 
   const orgId = org.rows[0].id;
   const users: string[] = [];
   for (const role of roles) {
-    const user = await pool.query<{ id: string }>(
-      `insert into users (email, name) values ($1, $2) returning id`,
-      [`${randomUUID()}@example.test`, role],
-    );
+    const user = await pool.query<{ id: string }>(`insert into users (email, name) values ($1, $2) returning id`, [
+      `${randomUUID()}@example.test`,
+      role,
+    ]);
     await pool.query(`insert into organization_members (organization_id, user_id, role) values ($1, $2, $3)`, [
       orgId,
       user.rows[0].id,
@@ -138,13 +138,19 @@ async function waitUntilBlocked(pid: number, blockerPid: number, settled: Promis
 }
 
 test('demoting the only owner is refused', async () => {
-  const { orgId, users: [owner] } = await seedOrg(['owner', 'admin']);
+  const {
+    orgId,
+    users: [owner],
+  } = await seedOrg(['owner', 'admin']);
   await assert.rejects(pool.query(DEMOTE, [orgId, owner]), (e) => (assertOwnerRequired(e), true));
   assert.equal(await roleOf(orgId, owner), 'owner');
 });
 
 test('removing the only owner is refused', async () => {
-  const { orgId, users: [owner] } = await seedOrg(['owner', 'admin']);
+  const {
+    orgId,
+    users: [owner],
+  } = await seedOrg(['owner', 'admin']);
   await assert.rejects(
     pool.query('delete from organization_members where organization_id = $1 and user_id = $2', [orgId, owner]),
     (e) => (assertOwnerRequired(e), true),
@@ -153,7 +159,10 @@ test('removing the only owner is refused', async () => {
 });
 
 test('demoting one of two owners is allowed', async () => {
-  const { orgId, users: [a, b] } = await seedOrg(['owner', 'owner']);
+  const {
+    orgId,
+    users: [a, b],
+  } = await seedOrg(['owner', 'owner']);
   await pool.query(DEMOTE, [orgId, a]);
   assert.equal(await roleOf(orgId, a), 'admin');
   assert.equal(await roleOf(orgId, b), 'owner');
@@ -171,7 +180,10 @@ test('demoting every owner in one statement is refused', async () => {
 });
 
 test('transferring ownership in one transaction works when the promotion comes first', async () => {
-  const { orgId, users: [oldOwner, newOwner] } = await seedOrg(['owner', 'admin']);
+  const {
+    orgId,
+    users: [oldOwner, newOwner],
+  } = await seedOrg(['owner', 'admin']);
   const c = await connect();
   await c.query('begin');
   await c.query(`update organization_members set role = 'owner' where organization_id = $1 and user_id = $2`, [
@@ -195,7 +207,10 @@ test('deleting an organization still cascades to its owners', async () => {
 });
 
 test('two demotions at the same time: the second waits for the first, then is refused', async () => {
-  const { orgId, users: [a, b] } = await seedOrg(['owner', 'owner']);
+  const {
+    orgId,
+    users: [a, b],
+  } = await seedOrg(['owner', 'owner']);
   const c1 = await connect();
   const c2 = await connect();
   const [pid1, pid2] = await Promise.all([backendPid(c1), backendPid(c2)]);
@@ -230,7 +245,10 @@ test("an open demotion doesn't block other writes in the organization", async ()
   // The trigger locks the organization row FOR NO KEY UPDATE. Foreign-key checks
   // against organizations take KEY SHARE, which that lock doesn't conflict with;
   // FOR UPDATE would make this insert wait until the demotion ends.
-  const { orgId, users: [a, b] } = await seedOrg(['owner', 'owner']);
+  const {
+    orgId,
+    users: [a, b],
+  } = await seedOrg(['owner', 'owner']);
   const c1 = await connect();
   const c2 = await connect();
   await c1.query('begin');

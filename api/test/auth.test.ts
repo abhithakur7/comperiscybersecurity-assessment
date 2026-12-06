@@ -206,7 +206,9 @@ test('login replaces the browser’s previous session and drops the user’s exp
   assert.equal(await sessionExists(expired), false);
 
   // Someone else logs in on the same browser, which still sends Ada's cookie.
-  const { token: second } = sessionCookieOf(await login('bob@example.test', PASSWORD, { cookie: `taskboard_session=${first}` }));
+  const { token: second } = sessionCookieOf(
+    await login('bob@example.test', PASSWORD, { cookie: `taskboard_session=${first}` }),
+  );
   assert.notEqual(second, first);
   assert.equal(await sessionExists(first), false);
   assert.deepEqual(await viewerWith(second), { status: 200, viewerId: bob });
@@ -231,17 +233,23 @@ test('CSRF: a mutation sent as a form, multipart or text/plain is refused, even 
   const before = await writeCounts(api.pool);
 
   const attempts: [string, RequestInit][] = [
-    ['form', {
-      method: 'POST',
-      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ query: mutation }).toString(),
-    }],
+    [
+      'form',
+      {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ query: mutation }).toString(),
+      },
+    ],
     ['multipart', { method: 'POST', headers: { cookie }, body: multipart }],
-    ['text/plain', {
-      method: 'POST',
-      headers: { cookie, 'content-type': 'text/plain' },
-      body: JSON.stringify({ query: mutation }),
-    }],
+    [
+      'text/plain',
+      {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'text/plain' },
+        body: JSON.stringify({ query: mutation }),
+      },
+    ],
   ];
   for (const [name, init] of attempts) {
     const response = await api.request('/graphql', init);
@@ -257,7 +265,11 @@ test('CSRF: a mutation sent as a form, multipart or text/plain is refused, even 
 
 test('CORS: no other origin is allowed to read answers or pass a preflight', async () => {
   const cookie = `taskboard_session=${await createSession(api.pool, ada)}`;
-  const response = await jsonPost('/graphql', { query: '{ viewer { id } }' }, { cookie, origin: 'https://evil.example' });
+  const response = await jsonPost(
+    '/graphql',
+    { query: '{ viewer { id } }' },
+    { cookie, origin: 'https://evil.example' },
+  );
   assert.equal(response.headers.get('access-control-allow-origin'), null);
   assert.equal(response.headers.get('access-control-allow-credentials'), null);
 

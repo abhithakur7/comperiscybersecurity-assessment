@@ -22,7 +22,11 @@ const api = setupApi(async (pool) => {
     people.push(user);
   }
   viewer = people[0];
-  const labels = [await createLabel(pool, org, 'bug'), await createLabel(pool, org, 'feature'), await createLabel(pool, org, 'chore')];
+  const labels = [
+    await createLabel(pool, org, 'bug'),
+    await createLabel(pool, org, 'feature'),
+    await createLabel(pool, org, 'chore'),
+  ];
   const project = await createProject(pool, org, viewer, 'Board');
   projectId = project.id;
   const categories = ['backlog', 'unstarted', 'started', 'completed', 'canceled'] as const;

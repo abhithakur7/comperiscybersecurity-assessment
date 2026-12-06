@@ -30,7 +30,11 @@ export function describeError(error: ErrorLike): { title: string; detail: string
   return { title: 'Something went wrong', detail: error.message };
 }
 
-export function ErrorState({ error, onRetry, compact = false }: {
+export function ErrorState({
+  error,
+  onRetry,
+  compact = false,
+}: {
   error: ErrorLike;
   onRetry?: () => void;
   /** Smaller, for use inside a column. */

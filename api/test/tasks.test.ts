@@ -36,7 +36,11 @@ const api = setupApi(async (pool) => {
   u1 = await createUser(pool, 'U1');
   u2 = await createUser(pool, 'U2');
   const org = await createOrg(pool); // UTC
-  for (const [user, role] of [[owner, 'owner'], [u1, 'member'], [u2, 'member']] as const) {
+  for (const [user, role] of [
+    [owner, 'owner'],
+    [u1, 'member'],
+    [u2, 'member'],
+  ] as const) {
     await addMember(pool, org, user, role);
   }
   board = await createProject(pool, org, owner, 'Board');
@@ -68,7 +72,11 @@ const api = setupApi(async (pool) => {
   const noSettings = await createOrg(pool, { settings: false });
   tz = { kiritimati: '', pagoPago: '', noSettings: '' };
   const yesterdayInKiritimati = { dueInDays: -1, timezone: 'Pacific/Kiritimati' };
-  for (const [key, orgId] of [['kiritimati', kiritimati], ['pagoPago', pagoPago], ['noSettings', noSettings]] as const) {
+  for (const [key, orgId] of [
+    ['kiritimati', kiritimati],
+    ['pagoPago', pagoPago],
+    ['noSettings', noSettings],
+  ] as const) {
     await addMember(pool, orgId, u1, 'owner');
     const project = await createProject(pool, orgId, u1);
     // The same calendar date in every organization: yesterday in Kiritimati.
@@ -76,12 +84,15 @@ const api = setupApi(async (pool) => {
     await createTask(pool, project, { creatorId: u1, assigneeId: u1, category: 'completed', dueInDays: -30 });
   }
 
-  const { rows: [row] } = await pool.query<{ d: string }>(`select (now() at time zone 'UTC')::date::text as d`);
+  const {
+    rows: [row],
+  } = await pool.query<{ d: string }>(`select (now() at time zone 'UTC')::date::text as d`);
   today = row.d;
 });
 
 /** The overdue rule, applied to a spec in the UTC organization. */
-const isOverdue = (s: TaskSpec) => s.dueInDays != null && s.dueInDays < 0 && !FINISHED.includes(s.category ?? 'unstarted');
+const isOverdue = (s: TaskSpec) =>
+  s.dueInDays != null && s.dueInDays < 0 && !FINISHED.includes(s.category ?? 'unstarted');
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -106,7 +117,11 @@ test('each filter returns exactly the matching tasks', async () => {
   const cases: [string, Record<string, unknown>, (s: TaskSpec) => boolean][] = [
     ['no filter', {}, () => true],
     ['one status', { statusIds: [board.status.unstarted] }, (s) => s.category === 'unstarted'],
-    ['two statuses', { statusIds: [board.status.backlog, board.status.completed] }, (s) => ['backlog', 'completed'].includes(s.category!)],
+    [
+      'two statuses',
+      { statusIds: [board.status.backlog, board.status.completed] },
+      (s) => ['backlog', 'completed'].includes(s.category!),
+    ],
     ['empty status list', { statusIds: [] }, () => false],
     ['one assignee', { assigneeIds: [u1] }, (s) => s.assigneeId === u1],
     ['unassigned only', { assigneeIds: [null] }, (s) => s.assigneeId === null],
@@ -114,10 +129,18 @@ test('each filter returns exactly the matching tasks', async () => {
     ['priorities', { priorities: ['HIGH', 'URGENT'] }, (s) => s.priority! >= 3],
     ['due after (inclusive)', { dueAfter: addDays(today, -1) }, (s) => s.dueInDays != null && s.dueInDays >= -1],
     ['due before (inclusive)', { dueBefore: today }, (s) => s.dueInDays != null && s.dueInDays <= 0],
-    ['due range', { dueAfter: addDays(today, -2), dueBefore: addDays(today, 5) }, (s) => s.dueInDays != null && s.dueInDays >= -2 && s.dueInDays <= 5],
+    [
+      'due range',
+      { dueAfter: addDays(today, -2), dueBefore: addDays(today, 5) },
+      (s) => s.dueInDays != null && s.dueInDays >= -2 && s.dueInDays <= 5,
+    ],
     ['overdue', { overdue: true }, isOverdue],
     ['not overdue', { overdue: false }, (s) => !isOverdue(s)],
-    ['combined', { assigneeIds: [u1], overdue: true, priorities: ['HIGH'] }, (s) => s.assigneeId === u1 && isOverdue(s) && s.priority === 3],
+    [
+      'combined',
+      { assigneeIds: [u1], overdue: true, priorities: ['HIGH'] },
+      (s) => s.assigneeId === u1 && isOverdue(s) && s.priority === 3,
+    ],
   ];
   for (const [name, filter, matches] of cases) {
     const listed = await listBoard(filter);
@@ -181,9 +204,17 @@ test('Date inputs must be real calendar dates', async () => {
     const res = await api.gql(owner, BOARD_TASKS, { project: board.id, filter: { dueAfter } });
     assert.ok(res.errors?.length, `dueAfter ${dueAfter} was accepted`);
   }
-  const literal = await api.gql(owner, `query ($p: ID!) { project(id: $p) { tasks(filter: { dueBefore: "2026-02-30" }) { edges { cursor } } } }`, { p: board.id });
+  const literal = await api.gql(
+    owner,
+    `query ($p: ID!) { project(id: $p) { tasks(filter: { dueBefore: "2026-02-30" }) { edges { cursor } } } }`,
+    { p: board.id },
+  );
   assert.ok(literal.errors?.length, 'a bad Date literal was accepted');
-  const valid = await api.gql(owner, `query ($p: ID!) { project(id: $p) { tasks(filter: { dueBefore: "2026-02-28" }) { edges { cursor } } } }`, { p: board.id });
+  const valid = await api.gql(
+    owner,
+    `query ($p: ID!) { project(id: $p) { tasks(filter: { dueBefore: "2026-02-28" }) { edges { cursor } } } }`,
+    { p: board.id },
+  );
   assert.equal(valid.errors, undefined);
 });
 
@@ -194,7 +225,12 @@ test('overdue follows each organization’s timezone, and UTC when settings are 
        overdue: viewer { assignedTasks(first: 100, filter: { overdue: true }) { edges { node { id } } } } }`,
   );
   assert.equal(res.errors, undefined);
-  const flag = new Map(res.data.all.assignedTasks.edges.map((e: { node: { id: string; isOverdue: boolean } }) => [e.node.id, e.node.isOverdue]));
+  const flag = new Map(
+    res.data.all.assignedTasks.edges.map((e: { node: { id: string; isOverdue: boolean } }) => [
+      e.node.id,
+      e.node.isOverdue,
+    ]),
+  );
   // Due yesterday in Kiritimati: overdue there; in Pago Pago that date is today or tomorrow.
   assert.equal(flag.get(tz.kiritimati), true);
   assert.equal(flag.get(tz.pagoPago), false);
@@ -235,7 +271,11 @@ test('the summary counts exactly the tasks the same filter lists', async () => {
 
     // Against the list the same filter returns...
     assert.equal(summary.total, tasks.edges.length, label);
-    assert.equal(summary.overdue, tasks.edges.filter((e: { node: { isOverdue: boolean } }) => e.node.isOverdue).length, label);
+    assert.equal(
+      summary.overdue,
+      tasks.edges.filter((e: { node: { isOverdue: boolean } }) => e.node.isOverdue).length,
+      label,
+    );
     // ...and against the oracle.
     assert.equal(summary.total, expected.length, label);
     assert.equal(summary.overdue, expected.filter(isOverdue).length, label);
@@ -259,12 +299,12 @@ test('the summary counts exactly the tasks the same filter lists', async () => {
     const counts = new Map<string | null, number>();
     for (const s of expected) counts.set(s.assigneeId ?? null, (counts.get(s.assigneeId ?? null) ?? 0) + 1);
     const byAssignee: { assignee: { id: string } | null; count: number }[] = summary.byAssignee;
-    assert.deepEqual(
-      new Map(byAssignee.map((a) => [a.assignee?.id ?? null, a.count])),
-      counts,
-      label,
-    );
+    assert.deepEqual(new Map(byAssignee.map((a) => [a.assignee?.id ?? null, a.count])), counts, label);
     const order = byAssignee.map((a) => a.count);
-    assert.deepEqual(order, [...order].sort((a, b) => b - a), `${label}: byAssignee order`);
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => b - a),
+      `${label}: byAssignee order`,
+    );
   }
 });

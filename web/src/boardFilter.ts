@@ -35,7 +35,10 @@ export function matchesFilter(task: TaskCardFields, filter: BoardFilter): boolea
  * One column's filter: the board's, narrowed to the column's status. BoardColumn queries
  * with it, and the cache edits in taskCache.ts find that column's list with it.
  */
-export const columnFilter = (filter: TaskFilter, statusId: string): TaskFilter => ({ ...filter, statusIds: [statusId] });
+export const columnFilter = (filter: TaskFilter, statusId: string): TaskFilter => ({
+  ...filter,
+  statusIds: [statusId],
+});
 
 /** Leaves out every condition that isn't set, so the API applies no filter for it. */
 export function toTaskFilter(filter: BoardFilter): TaskFilter {
