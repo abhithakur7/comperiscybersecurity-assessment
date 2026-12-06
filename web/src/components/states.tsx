@@ -4,7 +4,9 @@
  */
 import type { ErrorLike } from '@apollo/client';
 import { CombinedGraphQLErrors, ServerError, ServerParseError } from '@apollo/client/errors';
+import { X } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
+import type { Notice } from '../boardActions';
 
 /** Turns an Apollo error into something a person can act on. */
 export function describeError(error: ErrorLike): { title: string; detail: string } {
@@ -46,6 +48,24 @@ export function ErrorState({ error, onRetry, compact = false }: {
           Retry
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * The result of the last change, above the lanes, until dismissed or replaced: why it
+ * failed (the card is back where it was), or that its card is hidden by the filters.
+ */
+export function NoticeBanner({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
+  return (
+    <div role={notice.kind === 'error' ? 'alert' : 'status'} className={`notice notice--${notice.kind}`}>
+      <p>
+        <strong>{notice.title}.</strong>
+        {notice.detail && ` ${notice.detail}`}
+      </p>
+      <button type="button" className="notice-dismiss" aria-label="Dismiss" onClick={onDismiss}>
+        <X size={14} weight="bold" aria-hidden />
+      </button>
     </div>
   );
 }

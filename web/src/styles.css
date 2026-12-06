@@ -8,9 +8,10 @@
  *   titles, zinc-500 secondary text (zinc-600 for the lane counts, which sit on the grey
  *   lane, where zinc-500 is only 4.3:1).
  * - One accent, indigo-600 with its indigo-50 tint, used only for focus rings, selected
- *   filter chips and the active project.
+ *   filter chips, the active project and the column a dragged card is over.
  * - Color that means something: the priority scale (always with its icon), red-600 for
- *   overdue, green-500 for completed statuses. Every other status dot is muted.
+ *   overdue (and for Delete and failed changes), green-500 for completed statuses. Every
+ *   other status dot is muted.
  * Shape: 8px radius on every surface and control; dots and avatars are round.
  */
 
@@ -309,6 +310,69 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 1
   background: var(--lane); color: var(--text); font-size: 9.5px; font-weight: 600; letter-spacing: 0.02em;
 }
 .avatar--none { background: transparent; border: 1px dashed var(--zinc-400); }
+
+/* --- Changing tasks (beyond the brief): drag, add, the card menu, notices ----------------- */
+
+.column.is-drop-target { background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent); }
+
+.card-slot { position: relative; }
+.card-slot .card { cursor: grab; }
+.card-slot .card-head { padding-right: 20px; } /* room for the menu button */
+.card-slot.is-dragging .card { opacity: 0.4; }
+/* The copy that follows the pointer. */
+.card--overlay { cursor: grabbing; border-color: var(--zinc-300); box-shadow: 0 8px 24px rgb(24 24 27 / 0.14); }
+
+.card-menu-button {
+  position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--zinc-400);
+}
+.card-menu-button:hover, .card-menu-button[aria-expanded='true'] { background: var(--lane); color: var(--text); }
+
+.menu {
+  position: fixed; z-index: 10; min-width: 160px; padding: 4px;
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgb(24 24 27 / 0.08);
+}
+.menu-item {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px;
+  border: 0; border-radius: var(--radius); background: none; font-size: 13px; text-align: left;
+}
+.menu-item:hover { background: var(--lane); }
+.menu-item--danger { color: var(--overdue); }
+.menu-question { padding: 6px 8px 4px; font-size: 12px; color: var(--text-secondary); }
+
+.add-task {
+  flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font-size: 12.5px;
+}
+.add-task:hover { background: var(--card); color: var(--text); }
+.add-task-form { flex: none; display: flex; gap: 6px; }
+.add-task-form input, .card-title-input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 13px;
+}
+.add-task-form button {
+  flex: none; height: 30px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 12.5px; font-weight: 500;
+}
+.add-task-form button:disabled { color: var(--zinc-400); cursor: default; }
+.card-title-input { height: 24px; padding: 0 6px; font-weight: 500; }
+
+.notice {
+  flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 12px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px;
+}
+.notice p { flex: 1; color: var(--text-secondary); }
+.notice strong { color: var(--text); font-weight: 600; }
+.notice--error { border-color: color-mix(in oklch, var(--overdue) 40%, transparent); }
+.notice--error strong { color: var(--overdue); }
+.notice-dismiss {
+  flex: none; width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: var(--radius); background: none; color: var(--text-secondary);
+}
+.notice-dismiss:hover { background: var(--lane); color: var(--text); }
 
 /* --- Loading, error and empty states ----------------------------------------------------- */
 

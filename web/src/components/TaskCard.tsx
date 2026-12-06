@@ -1,4 +1,5 @@
 import { CalendarBlank } from '@phosphor-icons/react';
+import type { HTMLAttributes, ReactNode, Ref } from 'react';
 import type { TaskCardFields, UserRef } from '../graphql/types';
 import { PRIORITY_LABEL } from '../priority';
 import { PriorityIcon } from './PriorityIcon';
@@ -32,14 +33,26 @@ function Avatar({ user }: { user: UserRef | null }) {
  * assignee. Whether it's overdue comes from the API (`isOverdue`), which decides it in the
  * organization's time zone, so the card does no date arithmetic. Its status is the lane it
  * sits in, so the card doesn't repeat it.
+ *
+ * The card itself only shows a task. BoardCard makes it draggable (`ref` and `dragProps`)
+ * and swaps the title for a field while it is renamed (`titleEditor`).
  */
-export function TaskCard({ task }: { task: TaskCardFields }) {
+export function TaskCard({ task, ref, dragProps, titleEditor, overlay = false }: {
+  task: TaskCardFields;
+  ref?: Ref<HTMLElement>;
+  /** dnd-kit's attributes and listeners, when the card can be dragged. */
+  dragProps?: HTMLAttributes<HTMLElement>;
+  /** Shown instead of the title while it is being edited. */
+  titleEditor?: ReactNode;
+  /** The copy that follows the pointer while the card is dragged. */
+  overlay?: boolean;
+}) {
   const labels = task.labels.map((label) => label.name).join(', ');
   return (
-    <article className="card">
+    <article ref={ref} className={`card${overlay ? ' card--overlay' : ''}`} data-task-id={task.id} {...dragProps}>
       <div className="card-head">
         <PriorityIcon priority={task.priority} alt={`${PRIORITY_LABEL[task.priority]} priority`} />
-        <h3 className="card-title">{task.title}</h3>
+        {titleEditor ?? <h3 className="card-title">{task.title}</h3>}
       </div>
       <div className="card-meta">
         {task.dueDate && (

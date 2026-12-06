@@ -1,7 +1,8 @@
 /**
  * Hand-written TypeScript types for the operations in operations.ts. They mirror
  * api/schema.graphql, and each result type lists only the fields its operation selects.
- * (Apollo adds __typename to every selection; the types leave it out because nothing reads it.)
+ * (Apollo adds __typename to every selection. The types declare it, optionally, only where
+ * an optimistic response has to write it, so the cache can tell which object it is.)
  */
 
 export type Priority = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -86,6 +87,7 @@ export interface BoardVars {
 // --- ColumnTasks -----------------------------------------------------------------
 
 export interface TaskCardFields {
+  __typename?: 'Task';
   id: string;
   title: string;
   priority: Priority;
@@ -111,4 +113,45 @@ export interface ColumnTasksVars {
   filter: TaskFilter;
   first: number;
   after?: string | null;
+}
+
+// --- Mutations -------------------------------------------------------------------
+
+/** A card as the move and create mutations return it: the card fields plus its column. */
+export type PlacedTask = TaskCardFields & { status: { __typename?: 'ProjectStatus'; id: string } };
+
+export interface MoveTaskData {
+  updateTask: PlacedTask;
+}
+
+export interface MoveTaskVars {
+  id: string;
+  statusId: string;
+}
+
+export interface RenameTaskData {
+  updateTask: { __typename?: 'Task'; id: string; title: string };
+}
+
+export interface RenameTaskVars {
+  id: string;
+  title: string;
+}
+
+export interface CreateTaskData {
+  createTask: PlacedTask;
+}
+
+export interface CreateTaskVars {
+  projectId: string;
+  statusId: string;
+  title: string;
+}
+
+export interface DeleteTaskData {
+  deleteTask: { __typename?: 'Task'; id: string; deletedAt: string | null };
+}
+
+export interface DeleteTaskVars {
+  id: string;
 }

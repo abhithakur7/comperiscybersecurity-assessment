@@ -30,6 +30,9 @@ function Workspace({ userId, onUserChange }: { userId: string; onUserChange: (id
   // Until the user picks one, show the first project they can see.
   const [pickedId, setPickedId] = useState<string>();
   const projectId = pickedId ?? organizations.flatMap((org) => org.projects)[0]?.id;
+  // The caller's role in the project's organization. Viewers get a read-only board; the
+  // API refuses their changes anyway.
+  const role = data?.viewer.memberships.find((m) => m.organization.projects.some((p) => p.id === projectId))?.role;
 
   let main;
   if (error) {
@@ -44,7 +47,7 @@ function Workspace({ userId, onUserChange }: { userId: string; onUserChange: (id
     );
   } else {
     // key: each project starts with no filters (assignees differ between organizations).
-    main = <TaskBoard key={projectId} projectId={projectId} />;
+    main = <TaskBoard key={projectId} projectId={projectId} canEdit={role !== undefined && role !== 'VIEWER'} />;
   }
 
   return (
