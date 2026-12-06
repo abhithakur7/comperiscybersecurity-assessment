@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { TaskCardFields } from '../graphql/types';
 import { PRIORITY_COLOR, PRIORITY_LABEL } from '../priority';
 
@@ -29,7 +30,7 @@ export function TaskCard({ task }: { task: TaskCardFields }) {
       {task.labels.length > 0 && (
         <ul className="labels" aria-label="Labels">
           {task.labels.map((label) => (
-            <li key={label.id} className="label" style={{ borderColor: label.color, color: label.color }}>
+            <li key={label.id} className="label" style={{ '--swatch': label.color } as CSSProperties}>
               {label.name}
             </li>
           ))}

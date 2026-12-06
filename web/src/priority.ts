@@ -11,11 +11,16 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
   URGENT: 'Urgent',
 };
 
-/** One color per priority, shared by the cards, the filter chips and the chart. */
+/**
+ * One color per priority, shared by the cards, the filter chips and the chart. Priority is
+ * ordered, so the colors are one blue ramp, light to dark: darker means more urgent. Checked
+ * as an ordinal ramp against the page background (#f4f4f5): lightness rises step by step,
+ * neighbors stay distinguishable, and the lightest step clears 2:1.
+ */
 export const PRIORITY_COLOR: Record<Priority, string> = {
-  NONE: '#a1a1aa',
-  LOW: '#38bdf8',
-  MEDIUM: '#facc15',
-  HIGH: '#fb923c',
-  URGENT: '#ef4444',
+  NONE: '#6aabf1',
+  LOW: '#338ced',
+  MEDIUM: '#2370cd',
+  HIGH: '#1757ac',
+  URGENT: '#0e3d7e',
 };
