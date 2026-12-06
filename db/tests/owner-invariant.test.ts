@@ -49,6 +49,17 @@ before(async () => {
 after(async () => {
   await Promise.all(clients.map((c) => c.end().catch(() => {})));
   await pool?.end();
+  // pool.end() resolves before Postgres has closed every connection. Dropping WITH (FORCE)
+  // at that point terminates them mid-close, and pg raises that as an uncaught error that
+  // fails the file. So wait until the database has no backends left.
+  for (let tries = 0; admin && tries < 100; tries++) {
+    const { rows } = await admin.query<{ n: number }>(
+      'select count(*)::int as n from pg_stat_activity where datname = $1',
+      [testDbName],
+    );
+    if (rows[0].n === 0) break;
+    await sleep(20);
+  }
   await admin?.query(`drop database if exists ${testDbName} with (force)`);
   await admin?.end();
 });
