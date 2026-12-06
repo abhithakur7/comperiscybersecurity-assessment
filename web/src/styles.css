@@ -1,0 +1,148 @@
+/* Plain CSS for the board: a header, a stats row and a horizontally scrolling set of columns. */
+
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --border: #e4e6eb;
+  --text: #1f2328;
+  --muted: #667085;
+  --accent: #3b5bdb;
+  --danger: #d92d20;
+  --radius: 8px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p, figure { margin: 0; }
+button, select, input { font: inherit; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* --- Shell ------------------------------------------------------------------- */
+
+.topbar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.topbar h1 { font-size: 18px; margin-right: auto; }
+main { padding: 16px 24px 32px; }
+
+.field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.field select {
+  padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); color: var(--text);
+}
+.dev-user select { border-style: dashed; }
+
+/* --- Filters ----------------------------------------------------------------- */
+
+.filter-bar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 12px; margin-bottom: 16px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.chips { display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 0; margin: 0; }
+.chips legend { float: left; margin-right: 6px; color: var(--muted); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--panel); cursor: pointer;
+}
+.chip[aria-pressed='true'] { border-color: var(--accent); background: #edf2ff; color: var(--accent); }
+.field--inline { color: var(--text); }
+.link-button { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px; }
+.link-button:disabled { color: var(--muted); cursor: default; opacity: 0.6; }
+
+/* --- Stats and chart --------------------------------------------------------- */
+
+.stats-row {
+  display: grid; grid-template-columns: 160px 160px minmax(280px, 1fr); gap: 12px;
+  margin-bottom: 16px; transition: opacity 120ms;
+}
+.stats-row.is-stale { opacity: 0.55; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.stat { display: flex; flex-direction: column; gap: 4px; }
+.stat-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-value { font-size: 30px; font-weight: 600; }
+.stat-note { color: var(--muted); font-size: 12px; }
+.stat--alert .stat-value { color: var(--danger); }
+.chart { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chart-empty { color: var(--muted); padding: 24px 0; }
+
+/* --- Columns and cards ------------------------------------------------------- */
+
+.columns {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr);
+  gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start;
+}
+.column { background: #eef0f3; border-radius: var(--radius); padding: 8px; min-width: 0; }
+.column-header { display: flex; align-items: center; gap: 8px; padding: 4px 4px 8px; min-height: 28px; }
+.column-header h2 { font-size: 13px; font-weight: 600; }
+.count {
+  margin-left: auto; padding: 1px 8px; border-radius: 999px;
+  background: var(--panel); color: var(--muted); font-size: 12px;
+}
+.column-body { display: flex; flex-direction: column; gap: 8px; }
+.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.column-empty { color: var(--muted); text-align: center; padding: 16px 0; }
+.load-more {
+  padding: 6px; border: 1px dashed #c4c8d0; border-radius: 6px;
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.load-more:disabled { cursor: progress; }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+.card {
+  background: var(--panel); border: 1px solid var(--border); border-left: 3px solid transparent;
+  border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.card--overdue { border-left-color: var(--danger); }
+.card-title { font-size: 13px; font-weight: 500; line-height: 1.35; }
+.card-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.priority { display: inline-flex; align-items: center; gap: 4px; }
+.badge { padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.badge--overdue { background: #fee4e2; color: var(--danger); }
+.labels { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; }
+.label { border: 1px solid; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+.assignee { font-size: 12px; }
+.assignee--none { color: var(--muted); font-style: italic; }
+
+/* --- Loading, error and empty states ------------------------------------------ */
+
+.state {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  padding: 40px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.state p { color: var(--muted); }
+.state button {
+  padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); cursor: pointer;
+}
+.state--error { border-color: #fecdca; }
+.state--error strong { color: var(--danger); }
+.state--compact { padding: 12px 8px; font-size: 12px; }
+
+.skeletons { display: flex; flex-direction: column; gap: 8px; }
+.card--skeleton, .skeleton-block, .skeleton-line {
+  background: linear-gradient(90deg, #eceef1 0%, #f6f7f9 50%, #eceef1 100%);
+  background-size: 200% 100%; animation: shimmer 1.2s ease-in-out infinite;
+}
+.card--skeleton { height: 76px; border-color: transparent; }
+.skeleton-block { height: 120px; border-color: transparent; }
+.skeleton-line { height: 20px; width: 60%; border-radius: 4px; margin-bottom: 8px; }
+
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card--skeleton, .skeleton-block, .skeleton-line { animation: none; }
+}

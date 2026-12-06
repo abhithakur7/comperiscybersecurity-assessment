@@ -1,4 +1,5 @@
 node_modules/
+dist/
 .env
 
 # Assessment brief (company document, kept out of the repo)

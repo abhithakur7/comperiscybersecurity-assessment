@@ -17,7 +17,9 @@
     "test:db": "node --test db/tests/*.test.ts",
     "test:api": "pnpm --filter api test",
     "api:dev": "pnpm --filter api dev",
-    "typecheck": "tsc && pnpm --filter api typecheck",
+    "web:dev": "pnpm --filter web dev",
+    "web:build": "pnpm --filter web build",
+    "typecheck": "tsc && pnpm --filter api typecheck && pnpm --filter web typecheck",
     "schema:check": "node scripts/check-graphql.mjs part1/schema.graphql && node scripts/check-graphql.mjs api/schema.graphql"
   },
   "devDependencies": {
