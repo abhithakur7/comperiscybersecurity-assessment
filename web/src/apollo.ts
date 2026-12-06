@@ -1,15 +1,26 @@
-import { ApolloClient, HttpLink, InMemoryCache } from '@apollo/client';
+import { ApolloClient, ApolloLink, HttpLink, InMemoryCache } from '@apollo/client';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
+import { ErrorLink } from '@apollo/client/link/error';
 import { relayStylePagination } from '@apollo/client/utilities';
 
 /**
- * Builds the Apollo client for one dev user. The x-user-id header (the API's login stub)
- * is fixed for the client's lifetime, and every user gets a fresh cache, so switching
- * users can never show the previous user's data.
+ * Builds the Apollo client for one login. The browser sends the session cookie with every
+ * request (same origin, through the Vite proxy), so the client sets no header of its own. Every
+ * login gets a fresh client, so a fresh cache: logging in as someone else never shows the last
+ * user's cached tasks.
+ *
+ * `onUnauthenticated` runs when the API answers UNAUTHENTICATED: there is no session (yet), or it
+ * expired, or it ended in another tab.
  */
-export function createClient(userId: string) {
-  return new ApolloClient({
+export function createClient(onUnauthenticated: (client: ApolloClient) => void): ApolloClient {
+  const unauthenticated = new ErrorLink(({ error }) => {
+    if (CombinedGraphQLErrors.is(error) && error.errors.some((e) => e.extensions?.code === 'UNAUTHENTICATED')) {
+      onUnauthenticated(client);
+    }
+  });
+  const client = new ApolloClient({
     // Relative URL: Vite forwards /graphql to the API (vite.config.ts).
-    link: new HttpLink({ uri: '/graphql', headers: { 'x-user-id': userId } }),
+    link: ApolloLink.from([unauthenticated, new HttpLink({ uri: '/graphql' })]),
     cache: new InMemoryCache({
       typePolicies: {
         Project: {
@@ -23,4 +34,5 @@ export function createClient(userId: string) {
       },
     }),
   });
+  return client;
 }

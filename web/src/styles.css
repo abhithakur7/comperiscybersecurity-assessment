@@ -114,11 +114,44 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 1
 .select select:hover { border-color: var(--zinc-300); }
 .select select:disabled { color: var(--zinc-400); cursor: default; }
 .select-chevron { position: absolute; right: 11px; pointer-events: none; color: var(--text-secondary); }
-/* The active project wears the accent. The dev user select is a plain control. */
-.topbar .field:not(.dev-user) .select select {
+/* The active project wears the accent. */
+.topbar .field .select select {
   background: var(--accent-tint); border-color: var(--accent-tint); color: var(--accent); font-weight: 500;
 }
-.topbar .field:not(.dev-user) .select-chevron { color: var(--accent); }
+.topbar .field .select-chevron { color: var(--accent); }
+
+/* The logged-in user and Log out, where the project picker ends. */
+.account { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; }
+.account-name { color: var(--text-secondary); }
+.account-error { color: var(--overdue); font-size: 12px; }
+.button {
+  height: 30px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 13px; font-weight: 500;
+}
+.button:hover { border-color: var(--zinc-300); }
+
+/* --- Login page: one card in the middle of the window ---------------------------------- */
+
+.login-page { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+.login-form {
+  width: min(100%, 340px); display: flex; flex-direction: column; gap: 14px; padding: 24px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card);
+}
+.login-form h1 { font-size: 16px; font-weight: 600; }
+.login-form h1 + p { margin-top: -8px; color: var(--text-secondary); font-size: 13px; }
+.login-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; }
+.login-field input {
+  height: 34px; padding: 0 10px; font-weight: 400;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card);
+}
+.login-field input:hover { border-color: var(--zinc-300); }
+.login-error { color: var(--overdue); font-size: 13px; }
+/* Dark neutral, not the accent: the accent is kept for focus and selection. */
+.login-submit {
+  height: 34px; margin-top: 4px; border: 0; border-radius: var(--radius);
+  background: var(--text); color: var(--card); font-weight: 500;
+}
+.login-submit:disabled { opacity: 0.6; cursor: default; }
 
 /* --- Summary strip: one full-width white row ------------------------------------------- */
 

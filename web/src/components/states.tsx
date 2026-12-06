@@ -13,10 +13,8 @@ export function describeError(error: ErrorLike): { title: string; detail: string
   if (CombinedGraphQLErrors.is(error)) {
     const [first] = error.errors;
     if (first?.extensions?.code === 'UNAUTHENTICATED') {
-      return {
-        title: 'Unknown user',
-        detail: 'The API did not accept the x-user-id header. Pick a seeded user, or run pnpm db:seed.',
-      };
+      // The app shows the login page on this answer (apollo.ts); this covers the moment between.
+      return { title: 'Logged out', detail: 'The session has ended. Log in again.' };
     }
     // The API masks unexpected failures as "Unexpected error.", so this never leaks internals.
     return { title: 'The API returned an error', detail: first?.message ?? 'Unexpected error.' };
