@@ -5,7 +5,8 @@ A React 19 + TypeScript board for the Task 2.1 API, built with Vite. It uses Apo
 - summary stats and a chart of tasks by priority;
 - a filter bar;
 - loading, error and empty states;
-- beyond the brief: dragging cards between columns, and adding, renaming and deleting tasks ([last section](#beyond-the-brief-changing-tasks)).
+- beyond the brief: dragging cards between columns, and adding, renaming and deleting tasks ([section](#beyond-the-brief-changing-tasks));
+- beyond the brief: a login page and Log out ([last section](#beyond-the-brief-login)).
 
 ## Run it
 
@@ -17,7 +18,7 @@ pnpm api:dev                                    # http://localhost:4000/graphql
 pnpm web:dev                                    # http://localhost:5173
 ```
 
-Vite forwards `/graphql` to the API on port 4000, so the browser stays on one origin and the API needs no CORS setup. The **Dev user** menu sets the `x-user-id` header that the API's login stub reads (dev only). Switch to Ben to see only Acme, or to Chen to see only Globex. Eli, an Acme viewer, gets a read-only board.
+Vite forwards `/graphql` and `/auth` to the API on port 4000, so the browser stays on one origin and the API needs no CORS setup. Log in as a seeded user: `ada@`, `ben@`, `chen@`, `dana@`, `eli@` or `fay@example.test`, each with the dev password **`taskboard-dev`** (roles in [`api/README.md`](../api/README.md#run-it)). Ben sees only Acme, and Chen only Globex. Eli, an Acme viewer, gets a read-only board.
 
 ## Where the code is
 
@@ -30,16 +31,16 @@ Vite forwards `/graphql` to the API on port 4000, so the browser stays on one or
 | [`src/components/PriorityIcon.tsx`](src/components/PriorityIcon.tsx) | Each priority's icon (Phosphor), colored from CSS variables, shared by the chips, the chart legend and the cards. |
 | [`src/components/TaskCard.tsx`](src/components/TaskCard.tsx) | A compact card: priority icon and title, then due date, overdue, labels and the assignee's initials. |
 | [`src/components/states.tsx`](src/components/states.tsx) | Loading skeletons, the error state (with Retry) and the empty state. Also maps errors to messages. |
-| [`src/App.tsx`](src/App.tsx) | The shell: dev user switcher, project picker, and one Apollo client per user. |
-| [`src/apollo.ts`](src/apollo.ts) | The Apollo client: the `x-user-id` header, plus cache rules that merge cursor pages per column. |
+| [`src/App.tsx`](src/App.tsx) | The shell: the login page or the board, the project picker, the user and Log out, and one Apollo client per login. |
+| [`src/apollo.ts`](src/apollo.ts) | The Apollo client: back to the login page on `UNAUTHENTICATED`, plus cache rules that merge cursor pages per column. |
 | [`src/graphql/`](src/graphql) | The three queries (and, beyond the brief, the mutations), with hand-written types that mirror `api/schema.graphql`. |
-| [`src/boardFilter.ts`](src/boardFilter.ts), [`src/priority.ts`](src/priority.ts), [`src/devUsers.ts`](src/devUsers.ts) | The filter state and its conversion to the API's `TaskFilter`; priority labels and colors; the seeded dev users. |
+| [`src/boardFilter.ts`](src/boardFilter.ts), [`src/priority.ts`](src/priority.ts) | The filter state and its conversion to the API's `TaskFilter`; priority labels and colors. |
 
 ## Checked
 
 - **graphql 17:** before any board code, Apollo Client 4.3.9 was installed with graphql 17.1.0 in a scratch directory: one graphql copy, no peer warnings. A script against the real API then checked six things:
   - documents parse;
-  - the header reaches the API;
+  - the `x-user-id` header (the login stub at the time) reaches the API;
   - two cursor pages merge into 40 unique tasks;
   - enums come back as names;
   - a missing user comes back as `CombinedGraphQLErrors` with code UNAUTHENTICATED;
@@ -52,13 +53,13 @@ Vite forwards `/graphql` to the API on port 4000, so the browser stays on one or
   - With High + Urgent + Overdue only, the stats (15), the chart (4 + 11) and the columns agree.
   - A filter that matches nothing shows the empty state, and Clear restores the board.
   - With the API stopped, the board and "Load more" show the error state, and Retry recovers.
-  - Each dev user sees only their organizations' projects.
+  - Each seeded user sees only their organizations' projects. Checked again after login replaced the dev user switcher: Ada and Eli in the browser, all six through the Vite proxy.
 
 ## State management and component architecture
 
 **Server data lives in Apollo Client.** Its cache, with `relayStylePagination`, merges each column's pages into one list, so the board has no hand-written paging state: "Load more" asks for the next page and the cache appends it.
 
-**One Apollo client per dev user.** Switching user creates a new client with an empty cache, so the board can't show the previous user's cached tasks.
+**One Apollo client per login**, so logging in as someone else never shows the last user's cached tasks.
 
 **One filter, owned by TaskBoard.** TaskBoard keeps the filter state and passes it down. The columns, the summary stats and the chart all query with that same filter, so their numbers always match.
 
@@ -68,7 +69,7 @@ Vite forwards `/graphql` to the API on port 4000, so the browser stays on one or
 
 **Loading, error and empty states per column.** Each column shows its own skeleton, error or "No tasks" state. A failed "Load more" keeps the cards already shown.
 
-**Small components.** TaskBoard owns the filter, App owns the dev user and its client, and each column owns its own query. The rest (the filter bar, the summary strip and the state components) just render their props. Cards render their props, and for editors a card also holds its own rename state and calls the shared board actions.
+**Small components.** TaskBoard owns the filter, App owns the session and its client, and each column owns its own query. The rest (the filter bar, the summary strip and the state components) just render their props. Cards render their props, and for editors a card also holds its own rename state and calls the shared board actions.
 
 ## Beyond the brief: changing tasks
 
@@ -109,3 +110,29 @@ Checked in the browser, against the live API and the seeded data:
 - Its successor, `@dnd-kit/react`, is still pre-1.0 (0.5.3).
 - The dnd-kit code is in `Lanes.tsx`, `BoardColumn.tsx` and `BoardCard.tsx`, so replacing it touches those three files.
 - It added 62 kB to the bundle (858 kB to 920 kB, minified).
+
+## Beyond the brief: login
+
+Added before Part 3, with approval (`docs/ASSUMPTIONS.md` #13), on the API's login routes (`api/README.md`, last section). It replaces the dev user switcher.
+
+- **Login page:** email and password. A wrong email and a wrong password get the same message, because the API gives one answer for both.
+- **The cookie is the API's.** It is httpOnly, so the board never sees it and sends no header of its own; the browser attaches the cookie to every `/graphql` request.
+- **Back to the login page** on any `UNAUTHENTICATED` answer: no session on load, an expired session, or a logout in another tab. Only the current client can do this, so a late answer for a previous login changes nothing.
+- **Log out** in the top bar, next to the user's name. If the API doesn't confirm it, the board stays with an error, because the session would still work.
+
+| File | What it does |
+|---|---|
+| [`src/components/LoginPage.tsx`](src/components/LoginPage.tsx) | The form, posting JSON to `/auth/login`. |
+| [`src/App.tsx`](src/App.tsx), [`src/apollo.ts`](src/apollo.ts) | The session's client, the switch to the login page, and Log out. |
+
+Checked in the browser, against the live API and the seeded data:
+- A wrong password shows the message; the right one shows Ada's board, which survives a reload.
+- Page scripts can't read the `session` cookie.
+- Log out shows the login page, the API then answers 401, and Back stays on the login page.
+- Eli, logging in with the email in capitals, sees only Acme's two projects, with no "Add task" and no card menu.
+- With Eli's session deleted in the database, the next request (ticking "Overdue only") shows the login page.
+- A logout the API never answers keeps the board, with "Couldn't log out. Try again."
+- GraphiQL on port 4000 gets the same cookie.
+- No errors in the console.
+
+Also through the Vite proxy, with curl: all six seeded users log in and see only their organizations' projects.
