@@ -16,7 +16,7 @@ Where I disagree is N1, which I think is overrated. The critique ranks it High, 
 
 ## What did it miss?
 
-**The login stub.** Everything trusts the `x-user-id` header, and the critique never mentions it. Whoever sends the header is treated as that user, so every authorization check the critique examines starts from an identity the server never verified.
+**The login stub.** Everything trusts the `x-user-id` header. The critique puts the auth stub out of scope in §10, but every authorization finding it makes assumes the caller's identity is real. So the stub can't be scoped out.
 
 **Organization lifecycle.** There is no way to create, suspend or delete an organization, and there is no platform admin. Every mutation in the schema works inside an organization that already exists. The only way to create or remove an organization is to write to the database directly.
 
