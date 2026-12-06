@@ -5,6 +5,9 @@
  * Ada belongs to both organizations and Ben only to Acme: the setup R2 is about
  * (docs/migration-0001.md §3). As Ben, Ada's assignedTasks shows only her Acme tasks.
  *
+ * Viewers (Eli) never create a task and are never assigned one: viewers can't write, and the
+ * API refuses a viewer as assignee (docs/ASSUMPTIONS.md).
+ *
  * Run on a freshly migrated database: `pnpm db:reset && pnpm db:seed`. The data is
  * generated from a fixed random seed, so every run produces the same tasks; due dates are
  * relative to today, so some are always overdue.
@@ -107,6 +110,11 @@ try {
       [orgId, org.timezone, JSON.stringify(STATUSES.map(({ name, category, color }) => ({ name, category, color })))],
     );
     const memberIds = Object.keys(org.members).map((key) => USERS[key as UserKey].id);
+    // Creators and assignees: everyone but viewers. pick() draws one random number whatever
+    // the list's length, so the rest of the generated data is the same as with every member.
+    const writerIds = Object.entries(org.members)
+      .filter(([, role]) => role !== 'viewer')
+      .map(([key]) => USERS[key as UserKey].id);
     for (const [key, role] of Object.entries(org.members)) {
       await client.query('insert into organization_members (organization_id, user_id, role) values ($1, $2, $3)', [
         orgId,
@@ -154,8 +162,8 @@ try {
             orgId,
             projectId,
             statusIds.get(status),
-            pick(memberIds),
-            random() < 0.15 ? null : pick(memberIds),
+            pick(writerIds),
+            random() < 0.15 ? null : pick(writerIds),
             `${pick(VERBS)} ${pick(NOUNS)}`,
             Math.floor(random() * 5),
             org.timezone,
