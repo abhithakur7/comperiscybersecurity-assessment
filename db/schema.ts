@@ -84,10 +84,31 @@ export const users = pgTable(
     email: text().notNull(),
     name: text().notNull(),
     avatarUrl: text(),
+    /** Migration 0002 (login). scrypt, in the format db/password.ts writes. Null: the user can't log in. */
+    passwordHash: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('users_email_lower_key').on(sql`lower(${t.email})`)],
+);
+
+/**
+ * Migration 0002 (login, beyond the brief: docs/ASSUMPTIONS.md #13). One row per logged-in
+ * browser. Global like users, not per organization. `id` is the SHA-256 of the token in the
+ * session cookie, so a copy of this table can't be turned back into cookies.
+ */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    /** Fixed at login; using the session doesn't extend it. */
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)], // a user's sessions: cleanup at login, cascade on delete
 );
 
 /** The tenant. "Workspace" in the brief means the same thing (see docs/ASSUMPTIONS.md). */

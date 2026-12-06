@@ -1,7 +1,8 @@
 /**
  * Dev seed for the Task Board: two organizations, four projects, about 300 tasks.
  *
- * Users have fixed ids, so they can be sent as the x-user-id header (the dev login stub).
+ * Every user logs in with their first name @example.test and the dev password below
+ * (listed in the READMEs; dev only). Users keep fixed ids, so the data is the same on every run.
  * Ada belongs to both organizations and Ben only to Acme: the setup R2 is about
  * (docs/migration-0001.md §3). As Ben, Ada's assignedTasks shows only her Acme tasks.
  *
@@ -14,9 +15,14 @@
  */
 import { existsSync } from 'node:fs';
 import pg from 'pg';
+import { hashPassword } from './password.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Copy .env.example to .env.');
+
+/** Dev only, shared by every seeded user. */
+const DEV_PASSWORD = 'taskboard-dev';
+const emailOf = (user: { name: string }) => `${user.name.split(' ')[0].toLowerCase()}@example.test`;
 
 const USERS = {
   ada: { id: '01970000-0000-7000-8000-00000000000a', name: 'Ada Okafor' },
@@ -92,11 +98,18 @@ if (existing.length > 0) {
   throw new Error('The database already has data. Run `pnpm db:reset` first.');
 }
 
+// Each user gets their own salt, so the six hashes differ although the password is the same.
+const passwordHashes = await Promise.all(Object.values(USERS).map(() => hashPassword(DEV_PASSWORD)));
+
 try {
   await client.query('begin');
-  for (const user of Object.values(USERS)) {
-    const email = `${user.name.split(' ')[0].toLowerCase()}@example.test`;
-    await client.query('insert into users (id, email, name) values ($1, $2, $3)', [user.id, email, user.name]);
+  for (const [i, user] of Object.values(USERS).entries()) {
+    await client.query('insert into users (id, email, name, password_hash) values ($1, $2, $3, $4)', [
+      user.id,
+      emailOf(user),
+      user.name,
+      passwordHashes[i],
+    ]);
   }
 
   let taskCount = 0;
@@ -184,10 +197,10 @@ try {
   }
   await client.query('commit');
 
-  console.log(`Seeded ${ORGS.length} organizations and ${taskCount} tasks. Send one of these as x-user-id:`);
+  console.log(`Seeded ${ORGS.length} organizations and ${taskCount} tasks. Log in with password ${DEV_PASSWORD} as:`);
   for (const [key, user] of Object.entries(USERS)) {
     const roles = ORGS.filter((org) => key in org.members).map((org) => `${org.name} ${org.members[key]}`);
-    console.log(`  ${user.id}  ${user.name.padEnd(14)} ${roles.join(', ')}`);
+    console.log(`  ${emailOf(user).padEnd(18)} ${user.name.padEnd(14)} ${roles.join(', ')}`);
   }
 } catch (error) {
   await client.query('rollback');

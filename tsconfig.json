@@ -6,6 +6,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    // Node runs db/seed.ts directly, so its relative imports keep their .ts extension.
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
   "include": ["db/**/*.ts", "drizzle.config.ts"]
