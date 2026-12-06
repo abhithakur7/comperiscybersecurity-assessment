@@ -4,7 +4,7 @@ This is my written analysis of the AI critique in [`ai-critique.md`](ai-critique
 
 ## Do I agree with the critique?
 
-Mostly. The findings are tested with real numbers rather than asserted. The AI ran the documented queries against a seeded Postgres and reported what the database actually did:
+Mostly. Of its 24 findings, the AI tested 13 with real numbers rather than asserting them. It ran the documented queries against a seeded Postgres and reported what the database actually did:
 
 - Deleting a 2,000-task organization took 2.5 s, because foreign-key checks scan every tenant's tasks (P1).
 - The last page of a large board column threw away 999,805 rows to return 16 (P2).
@@ -16,17 +16,15 @@ Where I disagree is N1, which I think is overrated. The critique ranks it High, 
 
 ## What did it miss?
 
-**The login stub.** Everything trusts the `x-user-id` header. The critique puts the auth stub out of scope in §10, but every authorization finding it makes assumes the caller's identity is real. So the stub can't be scoped out.
+**The login stub.** The stub trusts whatever user id the client sends. The critique puts the auth stub out of scope in §10, but every authorization finding it makes assumes the caller's identity is real. So the stub can't be scoped out.
 
-**Organization lifecycle.** There is no way to create, suspend or delete an organization, and there is no platform admin. Every mutation in the schema works inside an organization that already exists. The only way to create or remove an organization is to write to the database directly.
-
-**Removing a member or deleting an organization.** Both are blocked until the affected tasks are unassigned, because `tasks_assignee_fk` has no delete action (`schema.ts:262–267`). The critique measured how slow this is (P1). But it is a design issue, not just a slow one.
+**Organization lifecycle.** There is no way to create, suspend or delete an organization, and there is no platform admin. Every mutation in the schema works inside an organization that already exists. The only way to create or remove an organization is to write to the database directly. Even then, deleting one fails until all its tasks are unassigned, because `tasks_assignee_fk` has no delete action (`schema.ts:262–267`).
 
 ## What would I fix first, and why?
 
-1. **S2: an ADMIN can demote or remove an OWNER.** As written, an ADMIN can demote any OWNER to VIEWER, remove every OWNER except the last, and demote or remove every other ADMIN. The fix is cheap: the role rule has to check the target's role as well as the caller's. The database should also refuse an organization with zero owners. Today it accepts one.
-2. **S1: the `assignedTasks` leak.** `assignedTasks` can be reached on any user, and the documented query filters only on the assignee. If a resolver reuses that query for anyone other than the caller, a member of one organization can list a shared user's tasks in another. The fix is to check who is asking and limit the query to the caller's organizations.
-3. **P2: board column paging.** One index on `(project_id, status_id, id)` took the last page from 270 ms to 0.05 ms.
+1. **S2: an ADMIN can demote or remove an OWNER.** As written, an ADMIN can demote any OWNER to VIEWER, remove every OWNER except the last, and demote or remove every other ADMIN. The role rule is cheap to fix: it has to check the target's role as well as the caller's. The database should also refuse an organization with zero owners, which it accepts today. That part needs a trigger that locks the organization row, so that two concurrent demotions can't both succeed.
+2. **S1: the `assignedTasks` leak.** `assignedTasks` can be reached on any user, and the documented query filters only on the assignee. If a resolver reuses that query for anyone other than the caller, a member of one organization can list a shared user's tasks in another. The fix is to check who is asking and limit the query to the caller's organizations. Like N1, this is Suspected, because the resolvers don't exist yet. It is still a fix-first item: a leak costs far more than slow pages, and one check prevents it.
+3. **P2: board column paging.** One index on `(project_id, status_id, id)` took the last page from 270 ms to 0.05 ms. It fixes default paging by `id`. Other sort orders still read the whole column, which is fine at our size.
 
 ## What can wait
 
