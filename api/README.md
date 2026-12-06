@@ -81,7 +81,17 @@ The tests were checked against deliberately broken code, one break at a time:
 
 ## Design decisions
 
-_To be written from the author's notes (200–300 words)._
+**Server: GraphQL Yoga.** Apollo Server 5 requires graphql `^16.11`, and this repo is on graphql 17.1.0. Yoga 6 supports 17; it was installed and run on 17.1.0 before any API code was written.
+
+**Batching from day one.** Each request gets its own DataLoaders, so a page's assignees, creators, projects and labels load in one query per kind, not one per task. Status and `isOverdue` come with the page query itself. A 50-task board page asking for status, assignee, creator, labels and `isOverdue` takes 5 SQL queries, the same as a 5-task page. With the loaders turned off, the same 50-task page takes 195.
+
+**Tenant isolation without row-level security.** The database has no row-level security, so the API enforces it. Every task query (a list, a single task or the summary) carries the caller's organizations in its SQL. A project or task in another organization comes back as null, and lists leave such tasks out.
+
+**One filter for the list and the summary.** `taskSummary` takes the same `TaskFilter` as `tasks` and builds its SQL from the same code, so its counts cover exactly the tasks the list returns. The tests check this for several filters.
+
+**Pagination.** The cursor is the last task's id, opaque to the client, and `first` is capped at 100. Pages go forward only.
+
+**No mutations.** For Task 2.1 the brief asks only for queries: filtering, pagination, a summary and authorization.
 
 ## Known limits
 
