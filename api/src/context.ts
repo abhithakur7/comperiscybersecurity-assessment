@@ -27,10 +27,12 @@ export const badInput = (message: string) => new GraphQLError(message, { extensi
 /**
  * Checks an id argument before it reaches Postgres. A malformed uuid would otherwise fail
  * in the database (22P02), which the client would only see as a masked "Unexpected error".
+ * Returned in lowercase, as Postgres prints uuids, so it equals the ids read back from the
+ * database: loader keys and the before/after checks in updateTask compare them as strings.
  */
 export function uuidArg(value: string, name: string): string {
   if (!UUID.test(value)) throw badInput(`${name} must be a UUID`);
-  return value;
+  return value.toLowerCase();
 }
 
 /**

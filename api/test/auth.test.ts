@@ -5,6 +5,7 @@
  * Run with `pnpm test:api` (the compose database must be up: `pnpm db:up`).
  */
 import assert from 'node:assert/strict';
+import { scryptSync } from 'node:crypto';
 import { test } from 'node:test';
 import { hashPassword } from '../../db/password.ts';
 import {
@@ -19,12 +20,13 @@ import {
 } from './helpers.ts';
 
 const PASSWORD = 'correct horse battery staple';
-let ada: string, bob: string, project: Project;
+let ada: string, bob: string, badHash: string, project: Project;
 
 const api = setupApi(async (pool) => {
   ada = await createUser(pool, 'Ada', 'Ada@Example.test');
   bob = await createUser(pool, 'Bob', 'bob@example.test');
   await createUser(pool, 'No password', 'nopass@example.test');
+  badHash = await createUser(pool, 'Bad hash', 'badhash@example.test');
   for (const id of [ada, bob]) {
     await pool.query('update users set password_hash = $1 where id = $2', [await hashPassword(PASSWORD), id]);
   }
@@ -126,6 +128,21 @@ test('a wrong password, an unknown email and a user without a password get the s
   assert.deepEqual(answers[1], answers[0], 'unknown email');
   assert.deepEqual(answers[2], answers[0], 'user without a password');
   assert.equal(await sessionCount(), before);
+});
+
+test('a stored hash whose key is not 32 bytes matches no password', async () => {
+  const password = 'any password at all';
+  const salt = Buffer.from('salt');
+  // These keys decode to 0 bytes, and 0 derived bytes equal 0 stored bytes for any password.
+  // The 1-byte key is what this password derives, but 1 password in 256 would derive it too.
+  const oneByteKey = scryptSync(password, salt, 1, { N: 1024, r: 8, p: 1 }).toString('base64');
+  for (const key of ['=', 'A', '!!!!', oneByteKey]) {
+    const stored = `scrypt$1024$8$1$${salt.toString('base64')}$${key}`;
+    await api.pool.query('update users set password_hash = $1 where id = $2', [stored, badHash]);
+    const response = await login('badhash@example.test', password);
+    assert.equal(response.status, 401, `key ${JSON.stringify(key)}`);
+    assert.equal(response.headers.get('set-cookie'), null, `key ${JSON.stringify(key)}`);
+  }
 });
 
 test('login and logout take only a POST with a JSON body', async () => {

@@ -372,7 +372,7 @@ export const taskActivities = pgTable(
     /** Null for system-initiated changes. */
     actorId: uuid().references(() => users.id),
     action: text().$type<ActivityAction>().notNull(),
-    /** For `updated`: which field changed (e.g. "status", "assignee", "due_date"). */
+    /** For `updated`: which field changed (e.g. "status", "assignee", "dueDate"). */
     field: text(),
     oldValue: jsonb(),
     newValue: jsonb(),

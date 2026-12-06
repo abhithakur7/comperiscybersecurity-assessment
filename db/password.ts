@@ -35,7 +35,11 @@ export async function hashPassword(password: string): Promise<string> {
   return ['scrypt', N, R, P, salt.toString('base64'), key.toString('base64')].join('$');
 }
 
-/** False for a wrong password and for a stored value that isn't a hash in this format. */
+/**
+ * False for a wrong password and for a stored value that isn't a hash in this format, including
+ * one whose key isn't 32 bytes: a key that decodes to 0 bytes would match any password, and a
+ * short one would match many.
+ */
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, n, r, p, salt, key, ...rest] = stored.split('$');
   const params = [n, r, p].map(Number);
@@ -43,6 +47,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
     return false;
   }
   const expected = Buffer.from(key, 'base64');
-  const actual = await derive(password, Buffer.from(salt, 'base64'), params[0], params[1], params[2], expected.length);
+  if (expected.length !== KEY_BYTES) return false;
+  const actual = await derive(password, Buffer.from(salt, 'base64'), params[0], params[1], params[2], KEY_BYTES);
   return timingSafeEqual(actual, expected);
 }

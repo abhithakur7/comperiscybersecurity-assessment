@@ -215,7 +215,11 @@ export const mutations = {
         change('status', 'statusId', await checkStatus(tx, task.projectId, input.statusId));
       }
       if (input.assigneeId !== undefined) {
-        change('assignee', 'assigneeId', await checkAssignee(tx, task.organizationId, input.assigneeId));
+        // Only a new assignee is checked, so a task keeps one who has since become a viewer.
+        const assigneeId = input.assigneeId === null ? null : uuidArg(input.assigneeId, 'assigneeId');
+        if (assigneeId !== task.assigneeId) {
+          change('assignee', 'assigneeId', await checkAssignee(tx, task.organizationId, assigneeId));
+        }
       }
       if (input.priority !== undefined) {
         if (input.priority === null) throw badInput('priority cannot be null');
@@ -236,6 +240,9 @@ export const mutations = {
           if (added.length > 0) {
             await tx.insert(taskLabels).values(added.map((labelId) => ({ organizationId: task.organizationId, taskId: task.id, labelId })));
           }
+          // The labels field reads through this request's loader, which may still hold the old
+          // labels from an earlier field of the same request.
+          ctx.loaders.labelsByTask.clear(task.id);
           changes.push({ action: 'updated', field: 'labels', oldValue: current, newValue: next });
         }
       }

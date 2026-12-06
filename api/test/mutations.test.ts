@@ -242,6 +242,38 @@ test('updateTask: an update that changes nothing writes nothing', async () => {
   assert.deepEqual(await activityOf(api.pool, id), []);
 });
 
+test('an id in uppercase is the same id: re-sending current values writes nothing, and project(id:) finds it', async () => {
+  const id = await createTask(api.pool, project, { creatorId: owner, category: 'started', labelIds: [label1] });
+  const before = await taskRow(api.pool, id);
+  const res = await api.gql(member, UPDATE, {
+    id: id.toUpperCase(),
+    input: { statusId: project.status.started.toUpperCase(), labelIds: [label1.toUpperCase()] },
+  });
+  assert.equal(res.errors, undefined);
+  assert.deepEqual(await taskRow(api.pool, id), before, 'updatedAt included');
+  assert.deepEqual(await activityOf(api.pool, id), []);
+
+  const found = await api.gql(member, 'query ($id: ID!) { project(id: $id) { id } }', { id: project.id.toUpperCase() });
+  assert.deepEqual(found.data, { project: { id: project.id } });
+});
+
+test('updateTask: two label changes in one request each answer with the labels they wrote', async () => {
+  const id = await createTask(api.pool, project, { creatorId: owner });
+  // Root mutation fields run one after the other, so b reads its labels after a has read its own.
+  const TWO_UPDATES = /* GraphQL */ `
+    mutation ($id: ID!, $a: [ID!], $b: [ID!]) {
+      a: updateTask(id: $id, input: { labelIds: $a }) { labels { id } }
+      b: updateTask(id: $id, input: { labelIds: $b }) { labels { id } }
+    }
+  `;
+  const res = await api.gql(member, TWO_UPDATES, { id, a: [label1], b: [label2] });
+  assert.equal(res.errors, undefined);
+  assert.deepEqual(res.data.a.labels, [{ id: label1 }]);
+  assert.deepEqual(res.data.b.labels, [{ id: label2 }]);
+  const { rows } = await api.pool.query('select label_id as id from task_labels where task_id = $1', [id]);
+  assert.deepEqual(rows, [{ id: label2 }], 'what the database holds');
+});
+
 test('updateTask: a viewer is refused; another organization and a deleted task are not found', async () => {
   const live = await createTask(api.pool, project, { creatorId: owner });
   const deleted = await createTask(api.pool, project, { creatorId: owner, deletedBy: owner });
@@ -302,6 +334,22 @@ test('a viewer can’t be assigned a task; a member, admin or owner can', async 
     assert.equal(res.errors, undefined);
     assert.equal(res.data.updateTask.assignee.id, assignee);
   }
+});
+
+test('updateTask: an assignee who has since become a viewer can be re-sent, and the rest of the update is saved', async () => {
+  const demoted = await createUser(api.pool, 'Demoted');
+  await addMember(api.pool, project.orgId, demoted, 'member');
+  const id = await createTask(api.pool, project, { creatorId: owner, assigneeId: demoted });
+  await api.pool.query("update organization_members set role = 'viewer' where user_id = $1", [demoted]);
+
+  // A client that sends the whole task back sends the assignee unchanged.
+  const res = await api.gql(owner, UPDATE, { id, input: { assigneeId: demoted, title: 'Renamed' } });
+  assert.equal(res.errors, undefined);
+  assert.equal(res.data.updateTask.title, 'Renamed');
+  assert.equal(res.data.updateTask.assignee.id, demoted);
+  assert.deepEqual(await activityOf(api.pool, id), [
+    { actorId: owner, action: 'updated', field: 'title', oldValue: 'Task', newValue: 'Renamed' },
+  ]);
 });
 
 // ---------------------------------------------------------------------------
