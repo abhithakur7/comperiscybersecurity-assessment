@@ -136,3 +136,7 @@ Checked in the browser, against the live API and the seeded data:
 - No errors in the console.
 
 Also through the Vite proxy, with curl: all six seeded users log in and see only their organizations' projects.
+
+## Known limits
+
+- **Two quick moves of the same card can be applied out of order.** Each drop sends its own `updateTask` (`src/boardActions.tsx`), and nothing in the board or the API keeps two moves of one card in order. If a card is dragged twice before the first move is answered and the API handles the second request first, the card ends up in the column it was dropped in first, not last. Not reproduced in the browser, since it needs the requests to arrive out of order. Not fixed here: the RFC describes the fix, one move in flight per card plus a version check on the server ([`docs/RFC.md`](../docs/RFC.md) §3, "Two quick drags of the same card").

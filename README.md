@@ -14,7 +14,7 @@ A multi-tenant project management platform: the Part 1 design, a Task Board API 
 | 2.1 GraphQL API | Schema, resolvers and tests; the design decisions are in its README | [`api/`](api), [`api/README.md`](api/README.md) |
 | 2.2 Task Board UI | The React board; the state and architecture notes are in its README | [`web/`](web), [`web/README.md`](web/README.md) |
 | Beyond the brief | Approved additions: task mutations, with dragging and editing on the board, and login | `docs/ASSUMPTIONS.md` #11 and #13; the last sections of both READMEs |
-| 3.1 RFC | Not written yet | |
+| 3.1 RFC | Making the board fast for large projects: the problem, three options, the recommendation and its plan, targets and rollout | [`docs/RFC.md`](docs/RFC.md) |
 | AI transcript | One file per session, exported unedited, and a commentary on my prompting | [`docs/transcripts/`](docs/transcripts), [commentary](docs/transcripts/README.md) |
 
 ## Run it
